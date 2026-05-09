@@ -3,6 +3,7 @@ import cors from 'cors'
 import dotenv from 'dotenv'
 import authRoutes from './routes/auth.routes.js'
 import accountRoutes from './routes/account.routes.js'
+import customerRoutes from './routes/customer.routes.js'
 
 dotenv.config()
 
@@ -14,6 +15,7 @@ app.use(express.json())
 
 app.use('/api/auth', authRoutes)
 app.use('/api/account', accountRoutes) 
+app.use('/api/customer', customerRoutes)
 
 app.get('/', (req, res) => {
   res.json({ message: 'UnionEase AI Backend Running 🚀' })

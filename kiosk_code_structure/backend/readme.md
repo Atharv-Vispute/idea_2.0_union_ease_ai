@@ -29,7 +29,7 @@ psql -U postgres
 
 run:
 CREATE DATABASE unionease;
-\c unionease
+
 
 Exit psql:
 \q

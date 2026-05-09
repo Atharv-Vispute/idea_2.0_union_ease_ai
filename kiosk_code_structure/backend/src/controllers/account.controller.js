@@ -1,5 +1,6 @@
 import pkg from 'pg'
 import dotenv from 'dotenv'
+import { encrypt, decrypt } from '../config/encryption.js'
 
 dotenv.config()
 const { Pool } = pkg
@@ -123,7 +124,10 @@ export const getBalance = async (req, res) => {
       [account_number]
     )
 
-    res.json({ balance: customer.rows[0].balance })
+    res.json({ 
+  balance: customer.rows[0].balance,
+  encrypted_balance: encrypt(customer.rows[0].balance.toString())
+})
 
   } catch (err) {
     console.error(err)
