@@ -29,6 +29,7 @@ export const sendOTP = async (req, res) => {
   const { account_number } = req.body
 
   try {
+    console.log(`[AUTH] sendOTP called for account: ${account_number}`)
     // Check if customer exists
     const customer = await pool.query(
       'SELECT * FROM customers WHERE account_number = $1',
@@ -58,6 +59,8 @@ export const sendOTP = async (req, res) => {
     const otp = generateOTP()
     const otp_expires = new Date(Date.now() + 5 * 60 * 1000) // 5 mins
 
+    console.log(`[AUTH] Generated OTP for ${account_number}: ${otp} (expires ${otp_expires.toISOString()})`)
+
     // Save OTP to sessions table
     await pool.query(
       `INSERT INTO sessions (account_number, otp, otp_expires, failed_attempts)
@@ -68,10 +71,12 @@ export const sendOTP = async (req, res) => {
     // Send OTP via Fast2SMS
     await sendSMS(customer.rows[0].phone, otp)
 
+    // respond with otp in development (useful for local testing)
+
     res.json({ 
-  message: `OTP sent to registered mobile number`,
-  otp: otp
-})
+      message: `OTP sent to registered mobile number`,
+      otp: otp
+    })
 
   } catch (err) {
     console.error(err)

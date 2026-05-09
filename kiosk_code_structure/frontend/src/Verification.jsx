@@ -57,6 +57,8 @@ export default function Verification({ lang }) {
   const [isLocked, setIsLocked] = useState(false);
   const [last4Input, setLast4Input] = useState('');
   const inactivityRef = useRef(null);
+  const [demoOtp, setDemoOtp] = useState(null);
+  const [showOtpModal, setShowOtpModal] = useState(false);
 
   const handleSendOTP = async () => {
     if (accountNumber.trim().length < 6) {
@@ -71,12 +73,19 @@ export default function Verification({ lang }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ account_number: accountNumber })
       })
+      
 
       const data = await res.json()
       if (!res.ok) throw new Error(data.message || 'Failed to send OTP')
 
       // For development the backend returns otp in response; log it (do not display in production)
       console.log('OTP (dev):', data.otp)
+
+      // show demo OTP modal for local testing
+      if (data.otp) {
+        setDemoOtp(data.otp)
+        setShowOtpModal(true)
+      }
 
       setStatus('otp_entry')
       showToast(data.message || 'OTP sent to the registered mobile number.', 'success')
@@ -281,6 +290,28 @@ export default function Verification({ lang }) {
             <div className="flex gap-3">
               <button onClick={handleUnlock} className="bg-green-600 text-white px-6 py-2 rounded">Unlock</button>
               <button onClick={() => { localStorage.removeItem('token'); localStorage.removeItem('current_account'); navigate('/'); }} className="bg-red-100 text-red-700 px-6 py-2 rounded">Logout</button>
+            </div>
+          </div>
+        )}
+
+        {/* DEMO OTP MODAL */}
+        {showOtpModal && demoOtp && (
+          <div className="absolute inset-0 z-50 flex items-start justify-center pt-24 pointer-events-none">
+            <div className="pointer-events-auto bg-white rounded-xl shadow-2xl p-4 w-[320px]">
+              <div className="flex justify-between items-start">
+                <div>
+                  <h4 className="text-lg font-bold">Demo OTP</h4>
+                  <p className="text-sm text-gray-500">This OTP is shown for demo/testing only.</p>
+                </div>
+                <button onClick={() => { setShowOtpModal(false); setDemoOtp(null); }} className="text-gray-400 hover:text-gray-700">✕</button>
+              </div>
+              <div className="mt-4 mb-3 flex items-center justify-between">
+                <div className="text-3xl font-bold tracking-widest">{demoOtp}</div>
+                <div className="flex flex-col gap-2">
+                  <button onClick={() => { navigator.clipboard?.writeText(demoOtp); showToast('OTP copied to clipboard', 'success') }} className="bg-gray-100 text-gray-800 px-3 py-1 rounded">Copy</button>
+                  <button onClick={() => setShowOtpModal(false)} className="bg-red-600 text-white px-3 py-1 rounded">Close</button>
+                </div>
+              </div>
             </div>
           </div>
         )}
