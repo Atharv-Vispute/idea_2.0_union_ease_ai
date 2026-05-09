@@ -5,7 +5,7 @@ import authRoutes from './routes/auth.routes.js'
 import accountRoutes from './routes/account.routes.js'
 import customerRoutes from './routes/customer.routes.js'
 import loanRoutes from './routes/loan.routes.js'
-
+import fdRoutes from './routes/fd.routes.js'
 
 
 dotenv.config()
@@ -20,6 +20,7 @@ app.use('/api/auth', authRoutes)
 app.use('/api/account', accountRoutes) 
 app.use('/api/customer', customerRoutes)
 app.use('/api/loan', loanRoutes)
+app.use('/api/fd', fdRoutes)
 
 app.get('/', (req, res) => {
   res.json({ message: 'UnionEase AI Backend Running 🚀' })
