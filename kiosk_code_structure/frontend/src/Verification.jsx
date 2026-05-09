@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Webcam from 'react-webcam';
 import { 
@@ -12,9 +12,13 @@ export default function Verification({ lang }) {
   const navigate = useNavigate();
   const t = translations[lang] || translations['en']; 
 
+  // API base (vite env or fallback)
+  const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+
   // --- EXISTING STATES ---
   const [status, setStatus] = useState('idle');
-  const [mobile, setMobile] = useState('');
+  // 1. UPDATED: Changed from 'mobile' to 'accountNumber'
+  const [accountNumber, setAccountNumber] = useState('');
   const [otp, setOtp] = useState('');
   const webcamRef = useRef(null);
 
@@ -29,7 +33,7 @@ export default function Verification({ lang }) {
     setTimeout(() => setToast(prev => ({ ...prev, visible: false })), 3500);
   };
 
-  const FORCE_SUCCESS = false; // Keep false to easily test the failed screen
+  const FORCE_SUCCESS = false; 
 
   // --- DYNAMIC ACCOUNT DATA ---
   const accountTypes = [
@@ -48,24 +52,130 @@ export default function Verification({ lang }) {
     }, 3000); 
   };
 
-  const handleSendOTP = () => {
-    if (mobile.length === 10) setStatus('otp_entry');
-    else showToast("Please enter a valid 10-digit mobile number.", "error");
-  };
+  // 2. UPDATED: call backend to send & verify OTP
+  const [loading, setLoading] = useState(false);
+  const [isLocked, setIsLocked] = useState(false);
+  const [last4Input, setLast4Input] = useState('');
+  const inactivityRef = useRef(null);
 
-  const handleOTPVerification = () => {
-    if (otp === '1234') {
-      setStatus('success');
-      setTimeout(() => navigate('/home'), 1500); // Teleport to dashboard after success
-    } else {
-      showToast("Invalid OTP. For this demo, try '1234'", "error");
+  const handleSendOTP = async () => {
+    if (accountNumber.trim().length < 6) {
+      showToast('Please enter a valid Account Number.', 'error')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/send-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account_number: accountNumber })
+      })
+
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.message || 'Failed to send OTP')
+
+      // For development the backend returns otp in response; log it (do not display in production)
+      console.log('OTP (dev):', data.otp)
+
+      setStatus('otp_entry')
+      showToast(data.message || 'OTP sent to the registered mobile number.', 'success')
+    } catch (err) {
+      console.error(err)
+      showToast(err.message || 'Server error while sending OTP', 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleOTPVerification = async () => {
+    if (otp.trim().length < 4) {
+      showToast('Please enter the OTP', 'error')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/verify-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account_number: accountNumber, otp })
+      })
+
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.message || 'OTP verification failed')
+
+      // store JWT and navigate
+      if (data.token) {
+        localStorage.setItem('token', data.token)
+      }
+
+      showToast(data.message || 'OTP verified successfully', 'success')
+      // remember current account (used for unlock) and mark success
+      try { localStorage.setItem('current_account', accountNumber) } catch (e) { /* ignore */ }
+      setStatus('success')
+      setTimeout(() => navigate('/home'), 1000)
+    } catch (err) {
+      console.error(err)
+      showToast(err.message || 'Invalid OTP', 'error')
+    } finally {
+      setLoading(false)
     }
   };
 
-  // --- NEW ACCOUNT LOGIC ---
+  // --- Inactivity / Auto-lock logic ---
+  const clearInactivityTimer = () => {
+    if (inactivityRef.current) {
+      clearTimeout(inactivityRef.current)
+      inactivityRef.current = null
+    }
+  }
+
+  const startInactivityTimer = () => {
+    clearInactivityTimer()
+    inactivityRef.current = setTimeout(() => {
+      setIsLocked(true)
+      showToast('Session locked due to inactivity', 'error')
+    }, 20000) // 20 seconds
+  }
+
+  const resetInactivityTimer = () => {
+    if (!isLocked) startInactivityTimer()
+  }
+
+  useEffect(() => {
+    if (status === 'success') {
+      const events = ['mousemove', 'keydown', 'click', 'touchstart']
+      const handler = () => resetInactivityTimer()
+      events.forEach(e => window.addEventListener(e, handler))
+      startInactivityTimer()
+
+      return () => {
+        clearInactivityTimer()
+        events.forEach(e => window.removeEventListener(e, handler))
+      }
+    }
+    // clear timer if leaving success state
+    return () => clearInactivityTimer()
+  }, [status, isLocked])
+
+  const handleUnlock = () => {
+    const stored = localStorage.getItem('current_account') || accountNumber || ''
+    const last4 = stored.slice(-4)
+    if (last4Input === last4) {
+      setIsLocked(false)
+      setLast4Input('')
+      showToast('Unlocked', 'success')
+      resetInactivityTimer()
+    } else {
+      showToast('Incorrect last 4 digits', 'error')
+    }
+  }
+
+  // --- ACCOUNT LOGIC ---
   const handleSelectAccount = (acc) => {
     setSelectedAccount(acc);
-    setUploadedDocs({}); // Reset uploads for the new selection
+    setUploadedDocs({}); 
     setStatus('document_upload');
   };
 
@@ -83,18 +193,15 @@ export default function Verification({ lang }) {
       return;
     }
 
-    // Success! Show message and redirect to Language Selection (start of kiosk loop)
     showToast("Request Submitted! Our team will contact you shortly.", "success");
-    setTimeout(() => {
-      navigate('/');
-    }, 3500);
+    setTimeout(() => navigate('/'), 3500);
   };
 
   // --- VISUAL RENDERING LOGIC ---
   let containerClasses = "";
   let iconContent = null;
   let statusTextKey = "align_face"; 
-  let circleSize = "w-64 h-64"; // Default large circle
+  let circleSize = "w-64 h-64"; 
 
   if (status === 'idle') {
     containerClasses = "border-[8px] border-red-600 bg-white";
@@ -112,21 +219,21 @@ export default function Verification({ lang }) {
     containerClasses = "border-[8px] border-red-700 bg-red-50";
     iconContent = <XCircle className="w-20 h-20 text-red-700" />;
     statusTextKey = "verify_failed";
-  } else if (status === 'mobile_entry') {
+  } else if (status === 'account_entry') { // 3. UPDATED STATE NAME
     containerClasses = "border-[8px] border-gray-300 bg-gray-50";
-    iconContent = <Phone className="w-16 h-16 text-gray-400" />;
-    statusTextKey = "Enter Registered Mobile";
+    iconContent = <Landmark className="w-16 h-16 text-gray-400" />; // Changed to Bank Icon
+    statusTextKey = "Enter Account Number";
   } else if (status === 'otp_entry') {
     containerClasses = "border-[8px] border-gray-300 bg-gray-50";
     iconContent = <Smartphone className="w-16 h-16 text-gray-600" />;
     statusTextKey = "Enter OTP"; 
   } else if (status === 'account_types') {
-    circleSize = "w-24 h-24"; // Shrink circle to make room for the grid
+    circleSize = "w-24 h-24"; 
     containerClasses = "border-4 border-blue-200 bg-blue-50";
     iconContent = <Briefcase className="w-10 h-10 text-blue-600" />;
     statusTextKey = "Choose Account Type";
   } else if (status === 'document_upload') {
-    circleSize = "w-24 h-24"; // Shrink circle to make room for the list
+    circleSize = "w-24 h-24"; 
     containerClasses = "border-4 border-indigo-200 bg-indigo-50";
     iconContent = <FileText className="w-10 h-10 text-indigo-600" />;
     statusTextKey = `Opening ${selectedAccount?.name}`;
@@ -158,10 +265,29 @@ export default function Verification({ lang }) {
           </div>
         </header>
 
+        {/* LOCK OVERLAY */}
+        {isLocked && (
+          <div className="absolute inset-0 z-50 bg-white/95 flex flex-col items-center justify-center p-6">
+            <h4 className="text-2xl font-bold mb-2">Session Locked</h4>
+            <p className="text-sm text-gray-600 mb-4">Enter last 4 digits of the account to unlock.</p>
+            <input
+              type="text"
+              maxLength="4"
+              value={last4Input}
+              onChange={(e) => setLast4Input(e.target.value.replace(/\D/g, ''))}
+              placeholder="0000"
+              className="text-center text-2xl font-bold border px-4 py-2 mb-4 w-40"
+            />
+            <div className="flex gap-3">
+              <button onClick={handleUnlock} className="bg-green-600 text-white px-6 py-2 rounded">Unlock</button>
+              <button onClick={() => { localStorage.removeItem('token'); localStorage.removeItem('current_account'); navigate('/'); }} className="bg-red-100 text-red-700 px-6 py-2 rounded">Logout</button>
+            </div>
+          </div>
+        )}
+
         {/* MAIN CONTENT */}
         <main className="flex-1 overflow-y-auto flex flex-col items-center p-6 text-center">
           
-          {/* DYNAMIC CIRCLE (Changes size based on state) */}
           <div className={`flex items-center justify-center p-2 transition-all duration-500 ${status === 'account_types' || status === 'document_upload' ? 'mb-4 mt-2' : 'mb-8 mt-10'}`}>
             <div className={`${circleSize} rounded-full flex items-center justify-center transition-all duration-500 ${containerClasses}`}>
               {iconContent}
@@ -172,14 +298,13 @@ export default function Verification({ lang }) {
             {t[statusTextKey] || statusTextKey} 
           </h3>
           
-          {/* Dynamic Subtitles */}
+          {/* 4. UPDATED SUBTITLES */}
           {status === 'failed' && <p className="text-gray-500 mb-6 max-w-sm">{t.try_again}</p>}
-          {status === 'mobile_entry' && <p className="text-gray-500 mb-6">We will send a 4-digit verification code.</p>}
-          {status === 'otp_entry' && <p className="text-gray-500 mb-6">Enter the code sent to +91 ******{mobile.slice(-4)}</p>}
+          {status === 'account_entry' && <p className="text-gray-500 mb-6">Enter your account number to receive an OTP.</p>}
+          {status === 'otp_entry' && <p className="text-gray-500 mb-6">Enter the code sent to the mobile linked to A/C ******{accountNumber.slice(-4)}</p>}
           {status === 'account_types' && <p className="text-gray-500 mb-6">Select the best account for your needs.</p>}
           {status === 'document_upload' && <p className="text-gray-500 mb-6">Please provide the required KYC documents below.</p>}
 
-          {/* DYNAMIC BUTTONS & INPUTS */}
           <div className={`flex flex-col gap-4 w-full ${status === 'account_types' || status === 'document_upload' ? 'max-w-2xl' : 'max-w-xs'} mx-auto`}>
             
             {status === 'idle' && (
@@ -194,7 +319,6 @@ export default function Verification({ lang }) {
               </button>
             )}
 
-            {/* FAILED STATE -> ADDED "OPEN NEW ACCOUNT" BUTTON */}
             {status === 'failed' && (
               <>
                 <button onClick={() => setStatus('idle')} className="bg-red-100 text-red-700 px-10 py-3 rounded-full font-bold text-lg hover:bg-red-200 transition">
@@ -205,22 +329,29 @@ export default function Verification({ lang }) {
                   <span className="flex-shrink-0 mx-4 text-gray-400 font-bold text-sm">OR</span>
                   <div className="flex-grow border-t border-gray-300"></div>
                 </div>
-                <button onClick={() => setStatus('mobile_entry')} className="bg-gray-800 text-white px-10 py-3 rounded-full font-bold text-lg hover:bg-gray-900 transition">
+                {/* POINT TO NEW STATE */}
+                <button onClick={() => setStatus('account_entry')} className="bg-gray-800 text-white px-10 py-3 rounded-full font-bold text-lg hover:bg-gray-900 transition">
                   Authenticate via OTP
                 </button>
                 
-                {/* NEW BRANCH */}
                 <button onClick={() => setStatus('account_types')} className="mt-4 bg-blue-50 border-2 border-blue-200 text-blue-700 px-10 py-3 rounded-full font-bold text-lg hover:bg-blue-100 transition shadow-sm">
                   Open New Account
                 </button>
               </>
             )}
 
-            {status === 'mobile_entry' && (
+            {/* 5. UPDATED INPUT FIELD: Removed +91, centered text */}
+            {status === 'account_entry' && (
               <div className="flex flex-col gap-4">
-                <div className="flex items-center border-b-4 border-gray-300 focus-within:border-red-700 transition-colors py-2">
-                  <span className="text-xl font-bold text-gray-500 mr-2">+91</span>
-                  <input type="text" maxLength="10" value={mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, ''))} placeholder="10-digit number" className="flex-1 text-xl tracking-[0.2em] font-bold outline-none bg-transparent"/>
+                <div className="flex items-center border-b-4 border-gray-300 focus-within:border-red-700 transition-colors py-2 px-4 bg-white">
+                  <input 
+                    type="text" 
+                    maxLength="20" // Accounts can be alphanumeric up to 20 chars
+                    value={accountNumber} 
+                    onChange={(e) => setAccountNumber(e.target.value.replace(/\s/g, ''))} 
+                    placeholder="Enter Account Number" 
+                    className="flex-1 text-xl tracking-[0.2em] font-bold outline-none bg-transparent text-center"
+                  />
                 </div>
                 <button onClick={handleSendOTP} className="bg-gray-800 text-white px-10 py-3 rounded-full font-bold text-lg shadow-md hover:bg-gray-900 transition mt-2">
                   Get OTP
@@ -230,14 +361,13 @@ export default function Verification({ lang }) {
 
             {status === 'otp_entry' && (
               <div className="flex flex-col gap-4">
-                <input type="text" maxLength="4" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} placeholder="• • • •" className="text-center text-3xl tracking-[1em] font-bold border-b-4 border-gray-300 focus:border-red-700 outline-none bg-transparent py-2 transition-colors"/>
+                <input type="text" maxLength="6" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} placeholder="• • • • • •" className="text-center text-3xl tracking-[1em] font-bold border-b-4 border-gray-300 focus:border-red-700 outline-none bg-transparent py-2 transition-colors"/>
                 <button onClick={handleOTPVerification} className="bg-red-700 text-white px-10 py-3 rounded-full font-bold text-lg shadow-md hover:bg-red-800 transition">
                   Submit OTP
                 </button>
               </div>
             )}
 
-            {/* NEW ACCOUNT TYPES GRID */}
             {status === 'account_types' && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {accountTypes.map(acc => (
@@ -258,7 +388,6 @@ export default function Verification({ lang }) {
               </div>
             )}
 
-            {/* DOCUMENT UPLOAD UI */}
             {status === 'document_upload' && selectedAccount && (
               <div className="flex flex-col gap-3">
                 {selectedAccount.docs.map((doc, idx) => (

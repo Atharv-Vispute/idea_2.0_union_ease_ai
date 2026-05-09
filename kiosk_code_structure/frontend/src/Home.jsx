@@ -17,6 +17,7 @@ export default function Home({ lang }) {
   const [activeModal, setActiveModal] = useState(null); 
   const [balance, setBalance] = useState(123456.78);
   const [toast, setToast] = useState({ visible: false, message: '', type: 'info' });
+  const [currentAccount, setCurrentAccount] = useState('')
 
   // --- 2. NEW: IDLE LOCK STATES ---
   const [isIdleLocked, setIsIdleLocked] = useState(false);
@@ -98,15 +99,26 @@ export default function Home({ lang }) {
     };
   }, [isIdleLocked]); // Re-bind if lock state changes
 
+  // load current account saved at login
+  useEffect(() => {
+    try {
+      const acct = localStorage.getItem('current_account') || ''
+      setCurrentAccount(acct)
+    } catch (e) {
+      setCurrentAccount('')
+    }
+  }, [])
+
   const handleMpinSubmit = () => {
-    // 4521 is the last 4 digits of the mock account number shown on the dashboard
-    if (mpin === '4521') {
+    // Use last 4 digits of `current_account` if available, otherwise fall back to demo 4521
+    const last4 = (currentAccount || '').slice(-4) || '4521'
+    if (mpin === last4) {
       setIsIdleLocked(false);
       setMpin('');
       setUnlockStep('prompt');
       showToast("Session Unlocked Successfully", "success");
     } else {
-      showToast("Incorrect M-PIN. Try 4521 for this demo.", "error");
+      showToast(`Incorrect M-PIN. Try ${last4} for this demo.`, "error");
       setMpin('');
     }
   };
