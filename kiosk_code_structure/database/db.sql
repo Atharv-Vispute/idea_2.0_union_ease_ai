@@ -8,6 +8,11 @@ CREATE TABLE customers (
   phone VARCHAR(15) NOT NULL,
   balance DECIMAL(12,2) DEFAULT 0.00,
   email VARCHAR(100),
+  aadhar_number VARCHAR(255),
+  account_type VARCHAR(20) DEFAULT 'savings',
+  joint_holder_name VARCHAR(100),
+  joint_holder_aadhar VARCHAR(255),
+  card_status VARCHAR(20) DEFAULT 'active',
   created_at TIMESTAMP DEFAULT NOW()
 );
 
@@ -43,23 +48,80 @@ CREATE TABLE sessions (
   created_at TIMESTAMP DEFAULT NOW()
 );
 
+-- Loans table
+CREATE TABLE loans (
+  id SERIAL PRIMARY KEY,
+  account_number VARCHAR(20) NOT NULL,
+  loan_type VARCHAR(20) NOT NULL,
+  amount DECIMAL(12,2) NOT NULL,
+  interest_rate DECIMAL(5,2) NOT NULL,
+  tenure_months INT NOT NULL,
+  emi DECIMAL(12,2) NOT NULL,
+  status VARCHAR(20) DEFAULT 'pending',
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Fixed Deposits table
+CREATE TABLE fixed_deposits (
+  id SERIAL PRIMARY KEY,
+  account_number VARCHAR(20) NOT NULL,
+  fd_number VARCHAR(20) UNIQUE NOT NULL,
+  amount DECIMAL(12,2) NOT NULL,
+  interest_rate DECIMAL(5,2) NOT NULL,
+  tenure_months INT NOT NULL,
+  maturity_amount DECIMAL(12,2) NOT NULL,
+  maturity_date TIMESTAMP NOT NULL,
+  status VARCHAR(20) DEFAULT 'active',
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- eKYC table
+CREATE TABLE ekyc (
+  id SERIAL PRIMARY KEY,
+  account_number VARCHAR(20) NOT NULL,
+  aadhar_number VARCHAR(255) NOT NULL,
+  pan_number VARCHAR(255),
+  verification_status VARCHAR(20) DEFAULT 'pending',
+  verified_at TIMESTAMP,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Security logs table (for attack prediction)
+CREATE TABLE security_logs (
+  id SERIAL PRIMARY KEY,
+  account_number VARCHAR(20),
+  event_type VARCHAR(50) NOT NULL,
+  ip_address VARCHAR(50),
+  risk_score INT DEFAULT 0,
+  details TEXT,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
 -- Mock customer data
-INSERT INTO customers (account_number, name, phone, balance, email) VALUES
-('UB001234567', 'Rahul Sharma', '9876543210', 45230.50, 'rahul@gmail.com'),
-('UB002345678', 'Priya Patel', '9765432109', 128900.00, 'priya@gmail.com'),
-('UB003456789', 'Amit Verma', '9654321098', 7500.75, 'amit@gmail.com'),
-('UB004567890', 'Sneha Kulkarni', '9543210987', 234500.00, 'sneha@gmail.com'),
-('UB005678901', 'Rohan Desai', '9432109876', 15670.25, 'rohan@gmail.com');
+INSERT INTO customers (account_number, name, phone, balance, email, account_type) VALUES
+('UB001234567', 'Rahul Sharma', '9876543210', 45230.50, 'rahul@gmail.com', 'savings'),
+('UB002345678', 'Priya Patel', '9765432109', 128900.00, 'priya@gmail.com', 'current'),
+('UB003456789', 'Amit Verma', '9654321098', 7500.75, 'amit@gmail.com', 'savings'),
+('UB004567890', 'Sneha Kulkarni', '9543210987', 234500.00, 'sneha@gmail.com', 'salary'),
+('UB005678901', 'Rohan Desai', '9432109876', 15670.25, 'rohan@gmail.com', 'savings');
 
 -- Mock transaction data
 INSERT INTO transactions (account_number, type, amount, description) VALUES
 ('UB001234567', 'credit', 10000.00, 'Salary credited'),
-('UB001234567', 'debit', 2500.00, 'electricity bill'),
-('UB001234567', 'debit', 1500.00, 'online shopping'),
+('UB001234567', 'debit', 2500.00, 'Electricity bill'),
+('UB001234567', 'debit', 1500.00, 'Online shopping'),
+('UB001234567', 'credit', 5000.00, 'Transfer received'),
+('UB001234567', 'debit', 800.00, 'Mobile recharge'),
 ('UB002345678', 'credit', 50000.00, 'FD maturity'),
-('UB002345678', 'debit', 5000.00, 'transfer to UB003456789'),
-('UB003456789', 'credit', 5000.00, 'transfer from UB002345678'),
-('UB003456789', 'debit', 800.00, 'mobile recharge'),
-('UB004567890', 'credit', 100000.00, 'property sale'),
-('UB005678901', 'debit', 3000.00, 'loan EMI'),
-('UB005678901', 'credit', 15000.00, 'freelance payment');
+('UB002345678', 'debit', 5000.00, 'Transfer to UB003456789'),
+('UB002345678', 'credit', 20000.00, 'Business payment'),
+('UB002345678', 'debit', 3000.00, 'Insurance premium'),
+('UB003456789', 'credit', 5000.00, 'Transfer from UB002345678'),
+('UB003456789', 'debit', 800.00, 'Mobile recharge'),
+('UB003456789', 'credit', 2000.00, 'Freelance payment'),
+('UB004567890', 'credit', 100000.00, 'Property sale'),
+('UB004567890', 'debit', 15000.00, 'Loan EMI'),
+('UB005678901', 'debit', 3000.00, 'Loan EMI'),
+('UB005678901', 'credit', 15000.00, 'Freelance payment'),
+('UB005678901', 'debit', 500.00, 'ATM withdrawal'),
+('UB005678901', 'credit', 8000.00, 'Part time income');
