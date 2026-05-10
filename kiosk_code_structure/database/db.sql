@@ -1,4 +1,16 @@
 -- UnionEase AI Database Setup
+-- Run this file to setup the complete database from scratch
+
+-- Drop existing tables if any (clean setup)
+DROP TABLE IF EXISTS security_logs CASCADE;
+DROP TABLE IF EXISTS ekyc CASCADE;
+DROP TABLE IF EXISTS fixed_deposits CASCADE;
+DROP TABLE IF EXISTS loans CASCADE;
+DROP TABLE IF EXISTS complaints CASCADE;
+DROP TABLE IF EXISTS sessions CASCADE;
+DROP TABLE IF EXISTS transactions CASCADE;
+DROP TABLE IF EXISTS admins CASCADE;
+DROP TABLE IF EXISTS customers CASCADE;
 
 -- Customers table
 CREATE TABLE customers (
@@ -86,7 +98,7 @@ CREATE TABLE ekyc (
   created_at TIMESTAMP DEFAULT NOW()
 );
 
--- Security logs table (for attack prediction)
+-- Security logs table
 CREATE TABLE security_logs (
   id SERIAL PRIMARY KEY,
   account_number VARCHAR(20),
@@ -94,6 +106,14 @@ CREATE TABLE security_logs (
   ip_address VARCHAR(50),
   risk_score INT DEFAULT 0,
   details TEXT,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Admins table
+CREATE TABLE admins (
+  id SERIAL PRIMARY KEY,
+  username VARCHAR(50) UNIQUE NOT NULL,
+  password VARCHAR(255) NOT NULL,
   created_at TIMESTAMP DEFAULT NOW()
 );
 
@@ -112,16 +132,31 @@ INSERT INTO transactions (account_number, type, amount, description) VALUES
 ('UB001234567', 'debit', 1500.00, 'Online shopping'),
 ('UB001234567', 'credit', 5000.00, 'Transfer received'),
 ('UB001234567', 'debit', 800.00, 'Mobile recharge'),
+('UB001234567', 'debit', 20000.00, 'Transfer to UB002345678'),
 ('UB002345678', 'credit', 50000.00, 'FD maturity'),
 ('UB002345678', 'debit', 5000.00, 'Transfer to UB003456789'),
-('UB002345678', 'credit', 20000.00, 'Business payment'),
+('UB002345678', 'credit', 20000.00, 'Transfer received from UB001234567'),
 ('UB002345678', 'debit', 3000.00, 'Insurance premium'),
+('UB002345678', 'debit', 15000.00, 'Transfer to UB001234567'),
 ('UB003456789', 'credit', 5000.00, 'Transfer from UB002345678'),
 ('UB003456789', 'debit', 800.00, 'Mobile recharge'),
 ('UB003456789', 'credit', 2000.00, 'Freelance payment'),
+('UB003456789', 'debit', 10000.00, 'Transfer to UB002345678'),
 ('UB004567890', 'credit', 100000.00, 'Property sale'),
 ('UB004567890', 'debit', 15000.00, 'Loan EMI'),
+('UB004567890', 'debit', 10000.00, 'Transfer to UB005678901'),
 ('UB005678901', 'debit', 3000.00, 'Loan EMI'),
 ('UB005678901', 'credit', 15000.00, 'Freelance payment'),
 ('UB005678901', 'debit', 500.00, 'ATM withdrawal'),
-('UB005678901', 'credit', 8000.00, 'Part time income');
+('UB005678901', 'credit', 10000.00, 'Transfer from UB004567890'),
+('UB005678901', 'debit', 8000.00, 'Transfer to UB004567890');
+
+-- Mock security logs
+INSERT INTO security_logs (account_number, event_type, risk_score, details) VALUES
+('UB001234567', 'unusual_transfer', 50, 'Multiple large transfers detected'),
+('UB002345678', 'multiple_otp_requests', 30, 'Multiple OTP requests in short time'),
+('UB003456789', 'card_blocked', 20, 'Card blocked by customer request');
+
+-- Admin data
+INSERT INTO admins (username, password) VALUES
+('unionadmin', 'admin123');
