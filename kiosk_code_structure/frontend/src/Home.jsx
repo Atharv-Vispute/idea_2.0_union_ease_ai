@@ -17,6 +17,7 @@ export default function Home({ lang }) {
   const [activeModal, setActiveModal] = useState(null); 
   const [balance, setBalance] = useState(123456.78);
   const [customerName, setCustomerName] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
   const [toast, setToast] = useState({ visible: false, message: '', type: 'info' });
   const [currentAccount, setCurrentAccount] = useState('')
 
@@ -28,13 +29,7 @@ export default function Home({ lang }) {
   // --- 3. OTHER COMPONENT STATES ---
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const transactions = [
-    { id: 1, title: "Swiggy Food Order", date: "12 Mar 2026", amount: 2500, type: "debit" },
-    { id: 2, title: "Salary Credit — TATA Consultancy", date: "10 Mar 2026", amount: 45000, type: "credit" },
-    { id: 3, title: "MSEB Electricity Bill", date: "09 Mar 2026", amount: 800, type: "debit" },
-    { id: 4, title: "ATM Withdrawal", date: "07 Mar 2026", amount: 5000, type: "debit" },
-    { id: 5, title: "UPI to Priya S", date: "05 Mar 2026", amount: 1500, type: "debit" },
-  ];
+  const [transactions, setTransactions] = useState([])
   const [transferData, setTransferData] = useState({ name: '', account: '', ifsc: '', amount: '', remarks: '', isImps: true });
   const [userCards, setUserCards] = useState([
     { id: 1, type: 'Premium Debit', network: 'RuPay', number: 'XXXX XXXX XXXX 4521', expiry: '12/28', status: 'Active', bg: 'from-blue-700 to-blue-900' },
@@ -122,17 +117,26 @@ export default function Home({ lang }) {
           headers: { 'Authorization': `Bearer ${token}` }
         })
         if (!res.ok) {
-          console.error('Failed to fetch account summary')
+          const errText = await res.text().catch(() => '')
+          console.error('Failed to fetch account summary', errText)
+          showToast('Failed to load account summary. Please login again.', 'error')
           return
         }
         const data = await res.json()
         if (data.account) {
           setCustomerName(data.account.name || '')
-          if (typeof data.account.balance === 'number') setBalance(data.account.balance)
+          // balance may arrive as string from Postgres, convert to number
+          if (data.account.balance !== undefined && data.account.balance !== null) {
+            const bal = Number(data.account.balance)
+            if (!Number.isNaN(bal)) setBalance(bal)
+          }
           if (data.account.account_number) setCurrentAccount(data.account.account_number)
+          if (data.account.phone) setCustomerPhone(data.account.phone)
+          showToast('Account loaded', 'success')
         }
       } catch (err) {
         console.error('Error fetching account summary', err)
+        showToast('Error loading account summary', 'error')
       }
     }
 
@@ -173,6 +177,38 @@ export default function Home({ lang }) {
       else showToast("Fetching records from database...", "success");
     } else { showToast("Please select both start and end dates.", "error"); }
   };
+
+  // Fetch transactions when statement modal opens
+  useEffect(() => {
+    if (activeModal !== 'statement') return
+    const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+    const token = localStorage.getItem('token')
+    if (!token) return
+
+    const fetchTransactions = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/account/transactions`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '')
+          console.error('Failed to fetch transactions', errText)
+          showToast('Failed to load transactions', 'error')
+          setTransactions([])
+          return
+        }
+        const data = await res.json()
+        setTransactions(data.transactions || [])
+        showToast('Transactions loaded', 'success')
+      } catch (err) {
+        console.error('Error fetching transactions', err)
+        showToast('Error loading transactions', 'error')
+        setTransactions([])
+      }
+    }
+
+    fetchTransactions()
+  }, [activeModal])
 
   // Fund Transfer Logic
   const handleConfirmTransfer = () => {
@@ -326,7 +362,7 @@ export default function Home({ lang }) {
 
             <div className="grid grid-cols-2 gap-4">
               {[
-                { id: 'balance', label: t.check_bal, icon: "💰" },
+                  { id: 'Account Summary', label: t.Account_Summary, icon: "💰" },
                 { id: 'statement', label: t.mini_stmt, icon: "📋" },
                 { id: 'transfer', label: t.fund_transfer, icon: "💸" },
                 { id: 'block', label: t.block_card, icon: "🔒" },
@@ -336,6 +372,7 @@ export default function Home({ lang }) {
                 <button 
                   key={idx} 
                   onClick={() => {
+                      if(item.id === 'Account Summary') setActiveModal('account-summary');
                     if(item.id === 'statement') setActiveModal('statement');
                     if(item.id === 'transfer') setActiveModal('transfer');
                     if(item.id === 'block') setActiveModal('block'); 
@@ -361,11 +398,41 @@ export default function Home({ lang }) {
           {/* ========================================= */}
           {/* MODALS SECTION                            */}
           {/* ========================================= */}
+          {activeModal === 'account-summary' && (
+            <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm transition-opacity">
+              <div className="bg-white w-full max-w-md rounded-t-3xl shadow-2xl flex flex-col h-[60%] animate-[slideUp_0.3s_ease-out]">
+                <div className="flex justify-between items-center p-6 border-b border-gray-100 shrink-0">
+                  <div className="flex items-center gap-3"><span className="text-2xl">💼</span><div><h2 className="text-xl font-extrabold text-gray-800">Account Summary</h2><p className="text-sm text-gray-500 font-medium">A/C: {currentAccount ? `XXXX XXXX ${currentAccount.slice(-4)}` : 'XXXX XXXX 4521'}</p></div></div>
+                  <button onClick={() => setActiveModal(null)} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 transition"><X className="w-6 h-6 text-gray-600" /></button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-4">
+                  <div className="bg-gray-50 p-4 rounded-xl">
+                    <h3 className="text-gray-600 text-sm">Account Holder</h3>
+                    <div className="font-bold text-lg mt-1">{customerName || '—'}</div>
+                  </div>
+                  <div className="bg-gray-50 p-4 rounded-xl">
+                    <h3 className="text-gray-600 text-sm">Available Balance</h3>
+                    <div className="font-black text-2xl mt-1">₹ {balance.toLocaleString('en-IN', {minimumFractionDigits:2})}</div>
+                  </div>
+                  <div className="bg-gray-50 p-4 rounded-xl">
+                    <h3 className="text-gray-600 text-sm">Registered Mobile</h3>
+                    <div className="font-bold mt-1">{customerPhone ? `+91 ${customerPhone}` : '—'}</div>
+                  </div>
+                </div>
+
+                <div className="p-6 bg-white border-t border-gray-100 shrink-0 flex gap-3">
+                  <button onClick={() => { setActiveModal('statement'); }} className="flex-1 bg-gray-800 text-white py-3 rounded-xl font-bold">View Statement</button>
+                  <button onClick={() => setActiveModal(null)} className="flex-1 bg-white border border-gray-200 text-gray-700 py-3 rounded-xl font-bold">Close</button>
+                </div>
+              </div>
+            </div>
+          )}
           {activeModal === 'statement' && (
             <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm transition-opacity">
               <div className="bg-white w-full max-w-2xl rounded-t-3xl shadow-2xl flex flex-col h-[95%] animate-[slideUp_0.3s_ease-out]">
                 <div className="flex justify-between items-center p-6 border-b border-gray-100 shrink-0">
-                  <div className="flex items-center gap-3"><span className="text-2xl">📋</span><div><h2 className="text-xl font-extrabold text-gray-800">Mini Statement</h2><p className="text-sm text-gray-500 font-medium">A/C: XXXX XXXX 4521 • Last 5 transactions</p></div></div>
+                  <div className="flex items-center gap-3"><span className="text-2xl">📋</span><div><h2 className="text-xl font-extrabold text-gray-800">Mini Statement</h2><p className="text-sm text-gray-500 font-medium">A/C: {currentAccount ? `XXXX XXXX ${currentAccount.slice(-4)}` : 'XXXX XXXX 4521'} • Last 10 transactions</p></div></div>
                   <button onClick={() => setActiveModal(null)} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 transition"><X className="w-6 h-6 text-gray-600" /></button>
                 </div>
                 
@@ -381,14 +448,21 @@ export default function Home({ lang }) {
 
                 <div className="flex-1 overflow-y-auto p-2">
                   <div className="border border-gray-100 rounded-2xl m-4 overflow-hidden shadow-sm bg-white">
-                    {transactions.map((txn, idx) => (
-                      <div key={txn.id} className={`flex justify-between items-center p-5 ${idx !== transactions.length - 1 ? 'border-b border-gray-100' : ''}`}>
-                        <div><h4 className="font-bold text-gray-800">{txn.title}</h4><p className="text-sm text-gray-400 mt-1">{txn.date}</p></div>
-                        <div className={`text-lg font-extrabold ${txn.type === 'credit' ? 'text-green-600' : 'text-red-600'}`}>
-                          {txn.type === 'credit' ? '+' : '-'}₹{txn.amount.toLocaleString('en-IN')}
+                    {transactions.length === 0 ? (
+                      <div className="p-8 text-center text-gray-500">No transactions available.</div>
+                    ) : (
+                      transactions.map((txn, idx) => (
+                        <div key={txn.id || idx} className={`flex justify-between items-center p-5 ${idx !== transactions.length - 1 ? 'border-b border-gray-100' : ''}`}>
+                          <div>
+                            <h4 className="font-bold text-gray-800">{txn.description || txn.title || 'Transaction'}</h4>
+                            <p className="text-sm text-gray-400 mt-1">{new Date(txn.created_at || txn.date).toLocaleDateString()}</p>
+                          </div>
+                          <div className={`text-lg font-extrabold ${txn.type === 'credit' ? 'text-green-600' : 'text-red-600'}`}>
+                            {txn.type === 'credit' ? '+' : '-'}₹{Number(txn.amount).toLocaleString('en-IN')}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))
+                    )}
                   </div>
                 </div>
 

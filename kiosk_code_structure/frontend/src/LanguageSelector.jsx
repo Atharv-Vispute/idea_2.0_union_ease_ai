@@ -16,7 +16,7 @@ const languages = [
 
 export default function LanguageSelector({ lang, setLang }) {
   const navigate = useNavigate();
-  const t = translations[lang];
+  const t = translations[lang] || translations['en'];
 
   // Logic to handle language click and route change
   const handleLanguageSelect = (selectedKey) => {
