@@ -60,6 +60,7 @@ export default function Home({ lang }) {
   const [loanEligibility, setLoanEligibility] = useState(null)
   const [loanLoading, setLoanLoading] = useState(false)
   const [loanResult, setLoanResult] = useState(null)
+  const [loansList, setLoansList] = useState([])
 
 
   // --- HELPER FUNCTIONS ---
@@ -261,7 +262,19 @@ export default function Home({ lang }) {
       }
     }
 
+    const fetchLoans = async () => {
+      try {
+        const r = await fetch(`${API_BASE}/api/loan/all`, { headers: { 'Authorization': `Bearer ${token}` } })
+        if (!r.ok) return
+        const d = await r.json()
+        setLoansList(d.loans || [])
+      } catch (err) {
+        console.error('Error fetching loans', err)
+      }
+    }
+
     fetchEligibility()
+    fetchLoans()
   }, [activeModal])
 
   // Fund Transfer Logic
@@ -855,6 +868,41 @@ export default function Home({ lang }) {
                       <div className="text-sm">EMI: ₹{Number(loanResult.loan_details.emi).toLocaleString('en-IN')}</div>
                     </div>
                   )}
+
+                  <div className="bg-white border border-gray-200 rounded-xl p-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="font-bold">My Loans</div>
+                      <button onClick={async () => {
+                        const token = localStorage.getItem('token')
+                        if (!token) { showToast('Please login', 'error'); return }
+                        try {
+                          const res = await fetch(`${API_BASE}/api/loan/all`, { headers: { 'Authorization': `Bearer ${token}` } })
+                          if (!res.ok) { showToast('Failed to load loans', 'error'); return }
+                          const d = await res.json()
+                          setLoansList(d.loans || [])
+                        } catch (e) { console.error(e); showToast('Error loading loans', 'error') }
+                      }} className="text-sm text-indigo-600 underline">Refresh</button>
+                    </div>
+
+                    {loansList.length === 0 ? (
+                      <div className="text-sm text-gray-500">No loan applications found.</div>
+                    ) : (
+                      <div className="space-y-3">
+                        {loansList.map(l => (
+                          <div key={l.id} className="p-3 bg-gray-50 rounded-lg border border-gray-100">
+                            <div className="flex justify-between items-center">
+                              <div>
+                                <div className="font-bold text-gray-800">{l.loan_type} — ₹{Number(l.amount).toLocaleString('en-IN')}</div>
+                                <div className="text-xs text-gray-500">Tenure: {l.tenure_months} months • Interest: {Number(l.interest_rate).toFixed(2)}%</div>
+                              </div>
+                              <div className="text-sm font-bold {l.status === 'active' ? 'text-green-600' : 'text-yellow-600'}">{l.status}</div>
+                            </div>
+                            <div className="text-xs text-gray-400 mt-2">Applied: {new Date(l.created_at).toLocaleString()}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div className="p-6 bg-white border-t border-gray-100 shrink-0">
@@ -874,6 +922,14 @@ export default function Home({ lang }) {
                         if (!res.ok) { showToast(payload.message || 'Loan application failed', 'error'); setLoanLoading(false); return }
                         setLoanResult(payload)
                         showToast(payload.message || 'Loan applied', 'success')
+                        // Refresh loans list to include the new application
+                        try {
+                          const r2 = await fetch(`${API_BASE}/api/loan/all`, { headers: { 'Authorization': `Bearer ${token}` } })
+                          if (r2.ok) {
+                            const d2 = await r2.json()
+                            setLoansList(d2.loans || [])
+                          }
+                        } catch(e) { console.error('Failed to refresh loans', e) }
                         setActiveModal(null)
                       } catch (err) {
                         console.error('Loan apply error', err)
