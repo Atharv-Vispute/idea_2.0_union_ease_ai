@@ -130,10 +130,10 @@ export const verifyOTP = async (req, res) => {
 
     // OTP correct — generate JWT
     const token = jwt.sign(
-      { account_number },
-      process.env.JWT_SECRET,
-      { expiresIn: '30m' }
-    )
+  { account_number, role: 'customer' },
+  process.env.JWT_SECRET,
+  { expiresIn: '30m' }
+)
 
     // Clear OTP from session
     await pool.query(

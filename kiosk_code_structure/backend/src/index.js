@@ -10,6 +10,7 @@ import statementRoutes from './routes/statement.routes.js'
 import ekycRoutes from './routes/ekyc.routes.js'
 import cardRoutes from './routes/card.routes.js'
 import complaintRoutes from './routes/complaint.routes.js'
+import adminRoutes from './routes/admin.routes.js'
 
 dotenv.config()
 
@@ -28,6 +29,7 @@ app.use('/api/statement', statementRoutes)
 app.use('/api/ekyc', ekycRoutes)
 app.use('/api/card', cardRoutes)
 app.use('/api/complaint', complaintRoutes)
+app.use('/api/admin', adminRoutes)
 
 
 app.get('/', (req, res) => {
