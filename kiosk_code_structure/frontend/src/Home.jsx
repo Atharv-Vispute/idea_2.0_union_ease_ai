@@ -16,6 +16,7 @@ export default function Home({ lang }) {
   const [timeLeft, setTimeLeft] = useState(600);
   const [activeModal, setActiveModal] = useState(null); 
   const [balance, setBalance] = useState(123456.78);
+  const [customerName, setCustomerName] = useState('')
   const [toast, setToast] = useState({ visible: false, message: '', type: 'info' });
   const [currentAccount, setCurrentAccount] = useState('')
 
@@ -45,7 +46,7 @@ export default function Home({ lang }) {
     { years: 1, rate: 7.10, label: '1 Year' },
     { years: 2, rate: 7.25, label: '2 Years' },
     { years: 3, rate: 7.30, label: '3 Years' },
-    { years: 5, rate: 7.00, label: '5 Years' }
+    { years: 5, rate: 7.50, label: '5 Years' }
   ];
   const selectedRateObj = fdRates.find(r => r.years === Number(fdData.tenure)) || fdRates[0];
   const principal = parseFloat(fdData.amount) || 0;
@@ -107,6 +108,35 @@ export default function Home({ lang }) {
     } catch (e) {
       setCurrentAccount('')
     }
+  }, [])
+
+  // Fetch account summary from backend when token is present
+  useEffect(() => {
+    const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+    const token = localStorage.getItem('token')
+    if (!token) return
+
+    const fetchSummary = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/account/summary`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        if (!res.ok) {
+          console.error('Failed to fetch account summary')
+          return
+        }
+        const data = await res.json()
+        if (data.account) {
+          setCustomerName(data.account.name || '')
+          if (typeof data.account.balance === 'number') setBalance(data.account.balance)
+          if (data.account.account_number) setCurrentAccount(data.account.account_number)
+        }
+      } catch (err) {
+        console.error('Error fetching account summary', err)
+      }
+    }
+
+    fetchSummary()
   }, [])
 
   const handleMpinSubmit = () => {
@@ -271,14 +301,14 @@ export default function Home({ lang }) {
           
           {/* DASHBOARD CONTENT */}
           <main className="flex-1 overflow-y-auto p-6">
-            <h2 className="text-2xl font-bold text-center mb-6 text-gray-800">{t.welcome_name} 👋</h2>
+            <h2 className="text-2xl font-bold text-center mb-6 text-gray-800">{customerName ? `Welcome, ${customerName}` : t.welcome_name} 👋</h2>
 
             <div className="bg-red-700 rounded-2xl p-8 text-white relative shadow-lg mb-8">
               <p className="text-red-200 mb-1 font-medium">{t.avail_bal}</p>
               <h1 className="text-4xl font-bold tracking-widest mb-4">
                 {showBalance ? `₹ ${balance.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}` : '₹ ••••••••'}
               </h1>
-              <p className="text-sm text-red-200">A/C: XXXX XXXX 4521 • {t.savings_acc}</p>
+              <p className="text-sm text-red-200">A/C: {currentAccount ? `XXXX XXXX ${currentAccount.slice(-4)}` : 'XXXX XXXX 4521'} • {t.savings_acc}</p>
               <button onClick={() => setShowBalance(!showBalance)} className="absolute top-1/2 transform -translate-y-1/2 right-6 bg-white bg-opacity-20 p-3 rounded-full hover:bg-opacity-40 transition-all cursor-pointer z-20">
                 {showBalance ? <EyeOff className="w-6 h-6 text-white" /> : <Eye className="w-6 h-6 text-white" />}
               </button>
