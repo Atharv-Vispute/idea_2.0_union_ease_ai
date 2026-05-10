@@ -10,6 +10,7 @@ import translations from './translation.json';
 export default function Home({ lang }) {
   const navigate = useNavigate();
   const t = translations[lang] || translations['en']; 
+  const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
   // --- 1. GLOBAL DASHBOARD STATES ---
   const [showBalance, setShowBalance] = useState(true);
@@ -31,6 +32,7 @@ export default function Home({ lang }) {
   const [endDate, setEndDate] = useState('');
   const [transactions, setTransactions] = useState([])
   const [transferData, setTransferData] = useState({ name: '', account: '', ifsc: '', amount: '', remarks: '', isImps: true });
+  const [transferLoading, setTransferLoading] = useState(false)
   const [userCards, setUserCards] = useState([
     { id: 1, type: 'Premium Debit', network: 'RuPay', number: 'XXXX XXXX XXXX 4521', expiry: '12/28', status: 'Active', bg: 'from-blue-700 to-blue-900' },
     { id: 2, type: 'Rewards Credit', network: 'Visa', number: 'XXXX XXXX XXXX 8901', expiry: '05/27', status: 'Active', bg: 'from-gray-800 to-black' }
@@ -107,7 +109,6 @@ export default function Home({ lang }) {
 
   // Fetch account summary from backend when token is present
   useEffect(() => {
-    const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
     const token = localStorage.getItem('token')
     if (!token) return
 
@@ -132,11 +133,9 @@ export default function Home({ lang }) {
           }
           if (data.account.account_number) setCurrentAccount(data.account.account_number)
           if (data.account.phone) setCustomerPhone(data.account.phone)
-          showToast('Account loaded', 'success')
         }
       } catch (err) {
         console.error('Error fetching account summary', err)
-        showToast('Error loading account summary', 'error')
       }
     }
 
@@ -211,16 +210,61 @@ export default function Home({ lang }) {
   }, [activeModal])
 
   // Fund Transfer Logic
-  const handleConfirmTransfer = () => {
+  const handleConfirmTransfer = async () => {
     const transferAmount = parseFloat(transferData.amount);
     if (!transferData.account || !transferData.amount) { showToast("Please enter the Account Number and Amount.", "error"); return; }
-    if (transferData.account.length < 10) { showToast("Incorrect Account Number. Beneficiary not found.", "error"); return; }
+    if (String(transferData.account).length < 6) { showToast("Incorrect Account Number. Beneficiary not found.", "error"); return; }
     if (transferAmount > balance) { showToast(`Insufficient Balance. You only have ₹${balance}.`, "error"); return; }
 
-    setBalance(prevBalance => prevBalance - transferAmount);
-    showToast(`₹${transferAmount} transferred successfully!`, "success"); 
-    setTransferData({name: '', account: '', ifsc: '', amount: '', remarks: '', isImps: true});
-    setActiveModal(null);
+    const token = localStorage.getItem('token')
+    if (!token) { showToast('You must login to perform transfers', 'error'); return }
+    // normalize beneficiary account: trim and uppercase (supports alphanumeric IDs)
+    const toAccount = String(transferData.account || '').trim().toUpperCase()
+    if (!toAccount) { showToast("Please enter the Account Number and Amount.", "error"); return; }
+
+    setTransferLoading(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/account/transfer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ to_account: toAccount, amount: transferAmount, description: transferData.remarks || '' })
+      })
+
+      const payloadText = await res.text().catch(() => '')
+      let payload = {}
+      try { payload = payloadText ? JSON.parse(payloadText) : {} } catch(e) { payload = { message: payloadText } }
+
+      if (!res.ok) {
+        const msg = payload.message || payloadText || 'Transfer failed'
+        showToast(msg, 'error')
+        setTransferLoading(false)
+        return
+      }
+
+      showToast(payload.message || 'Transfer successful', 'success')
+
+      // refresh account summary to get updated balance
+      try {
+        const sres = await fetch(`${API_BASE}/api/account/summary`, { headers: { 'Authorization': `Bearer ${token}` } })
+        if (sres.ok) {
+          const data = await sres.json()
+          if (data.account && data.account.balance !== undefined && data.account.balance !== null) {
+            const bal = Number(data.account.balance)
+            if (!Number.isNaN(bal)) setBalance(bal)
+          }
+        }
+      } catch (e) {
+        console.error('Failed to refresh summary after transfer', e)
+      }
+
+      setTransferData({name: '', account: '', ifsc: '', amount: '', remarks: '', isImps: true});
+      setActiveModal(null);
+    } catch (err) {
+      console.error('Error performing transfer', err)
+      showToast('Error performing transfer', 'error')
+    } finally {
+      setTransferLoading(false)
+    }
   };
 
   // Block Card Logic
@@ -485,7 +529,7 @@ export default function Home({ lang }) {
 
                 <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-5">
                   <div><label className="block text-gray-700 font-bold mb-2">Beneficiary Name</label><input type="text" value={transferData.name} onChange={e => setTransferData({...transferData, name: e.target.value})} placeholder="e.g. Suresh Kumar" className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600"/></div>
-                  <div><label className="block text-gray-700 font-bold mb-2">Account Number</label><input type="number" value={transferData.account} onChange={e => setTransferData({...transferData, account: e.target.value})} placeholder="9876543210" className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600"/></div>
+                  <div><label className="block text-gray-700 font-bold mb-2">Account Number</label><input type="text" value={transferData.account} onChange={e => setTransferData({...transferData, account: e.target.value})} placeholder="e.g. UB001234567" className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600 uppercase"/></div>
                   <div><label className="block text-gray-700 font-bold mb-2">IFSC Code</label><input type="text" value={transferData.ifsc} onChange={e => setTransferData({...transferData, ifsc: e.target.value})} placeholder="UBIN0543210" className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600 uppercase"/></div>
                   <div><label className="block text-gray-700 font-bold mb-2">Amount (₹)</label><input type="number" value={transferData.amount} onChange={e => setTransferData({...transferData, amount: e.target.value})} placeholder="2000" className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600 font-bold text-lg"/></div>
                   <div><label className="block text-gray-700 font-bold mb-2">Remarks</label><input type="text" value={transferData.remarks} onChange={e => setTransferData({...transferData, remarks: e.target.value})} placeholder="Payment" className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600"/></div>
@@ -502,8 +546,8 @@ export default function Home({ lang }) {
                 </div>
 
                 <div className="p-6 bg-white border-t border-gray-100 shrink-0">
-                  <button onClick={handleConfirmTransfer} className="w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold text-lg hover:bg-red-800 transition flex items-center justify-center gap-2 shadow-md">
-                    Confirm Transfer <ArrowRight className="w-5 h-5" />
+                  <button onClick={handleConfirmTransfer} disabled={transferLoading} className={`w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold text-lg hover:bg-red-800 transition flex items-center justify-center gap-2 shadow-md ${transferLoading ? 'opacity-60 cursor-wait' : ''}`}>
+                    {transferLoading ? 'Processing...' : 'Confirm Transfer'} <ArrowRight className="w-5 h-5" />
                   </button>
                 </div>
 
