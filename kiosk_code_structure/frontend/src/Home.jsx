@@ -52,6 +52,14 @@ export default function Home({ lang }) {
   const rateDecimal = selectedRateObj.rate / 100;
   const maturityAmount = principal * Math.pow((1 + rateDecimal / 4), 4 * selectedRateObj.years);
   const [complaintData, setComplaintData] = useState({ category: 'Transaction Issue', subject: '', details: '', contact: '' });
+  const [complaintResponse, setComplaintResponse] = useState(null);
+  // Loan states
+  const [loanType, setLoanType] = useState('personal')
+  const [loanAmount, setLoanAmount] = useState('')
+  const [loanTenure, setLoanTenure] = useState(12)
+  const [loanEligibility, setLoanEligibility] = useState(null)
+  const [loanLoading, setLoanLoading] = useState(false)
+  const [loanResult, setLoanResult] = useState(null)
 
 
   // --- HELPER FUNCTIONS ---
@@ -236,6 +244,26 @@ export default function Home({ lang }) {
     fetchStatus()
   }, [activeModal])
 
+  // Fetch loan eligibility when loan modal opens
+  useEffect(() => {
+    if (activeModal !== 'loan') return
+    const token = localStorage.getItem('token')
+    if (!token) return
+
+    const fetchEligibility = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/loan/eligibility`, { headers: { 'Authorization': `Bearer ${token}` } })
+        if (!res.ok) return
+        const data = await res.json()
+        setLoanEligibility(data)
+      } catch (err) {
+        console.error('Error fetching loan eligibility', err)
+      }
+    }
+
+    fetchEligibility()
+  }, [activeModal])
+
   // Fund Transfer Logic
   const handleConfirmTransfer = async () => {
     const transferAmount = parseFloat(transferData.amount);
@@ -354,20 +382,44 @@ export default function Home({ lang }) {
     setActiveModal(null);
   };
 
-  // Register Complaint Logic
-  const handleSubmitComplaint = () => {
+  // Register Complaint Logic (uses backend)
+  const handleSubmitComplaint = async () => {
     if (!complaintData.subject || !complaintData.details || !complaintData.contact) {
       showToast("Please fill in all the details to register your complaint.", "error");
       return;
     }
-    if (complaintData.contact.length !== 10) {
+    if (complaintData.contact.replace(/\D/g, '').length !== 10) {
       showToast("Please enter a valid 10-digit mobile number.", "error");
       return;
     }
-    const ticketId = Math.floor(10000 + Math.random() * 90000);
-    showToast(`Complaint registered successfully! Ticket ID: #UBI${ticketId}`, "success");
-    setComplaintData({ category: 'Transaction Issue', subject: '', details: '', contact: '' });
-    setActiveModal(null);
+
+    const token = localStorage.getItem('token')
+    if (!token) { showToast('Please login to register a complaint', 'error'); return }
+
+    try {
+      const res = await fetch(`${API_BASE}/api/complaint/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ description: complaintData.details })
+      })
+
+      const text = await res.text().catch(() => '')
+      let payload = {}
+      try { payload = text ? JSON.parse(text) : {} } catch (e) { payload = { message: text } }
+
+      if (!res.ok) {
+        showToast(payload.message || 'Failed to register complaint', 'error')
+        return
+      }
+
+      setComplaintResponse(payload)
+      showToast(payload.message || 'Complaint registered', 'success')
+      setComplaintData({ category: 'Transaction Issue', subject: '', details: '', contact: '' })
+      setActiveModal(null)
+    } catch (err) {
+      console.error('Error registering complaint', err)
+      showToast('Error registering complaint', 'error')
+    }
   };
 
   return (
@@ -480,6 +532,8 @@ export default function Home({ lang }) {
                 { id: 'block', label: t.block_card, icon: "🔒" },
                 { id: 'fd', label: t.open_fd, icon: "🏛️" },
                 { id: 'complaint', label: t.reg_complaint, icon: "📝" },
+                { id: 'Loan', label: t.loan, icon: "🤖" },
+                { id:'Account Modification', label: t.account_modification, icon: "⚙️" }
               ].map((item, idx) => (
                 <button 
                   key={idx} 
@@ -490,6 +544,7 @@ export default function Home({ lang }) {
                     if(item.id === 'block') setActiveModal('block'); 
                     if(item.id === 'fd') setActiveModal('fd'); 
                     if(item.id === 'complaint') setActiveModal('complaint'); 
+                    if(item.id === 'Loan') setActiveModal('loan'); 
                   }}
                   className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 flex flex-col items-center justify-center gap-3 hover:shadow-md hover:border-red-200 transition-all"
                 >
@@ -741,6 +796,92 @@ export default function Home({ lang }) {
 
                 <div className="p-6 bg-white border-t border-gray-100 shrink-0">
                   <button onClick={handleOpenFD} className="w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold text-lg hover:bg-red-800 transition shadow-md">Open FD</button>
+                </div>
+
+              </div>
+            </div>
+          )}
+
+          {activeModal === 'loan' && (
+            <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm transition-opacity">
+              <div className="bg-white w-full max-w-2xl rounded-t-3xl shadow-2xl flex flex-col h-[90%] animate-[slideUp_0.3s_ease-out]">
+
+                <div className="flex justify-between items-center p-6 border-b border-gray-100 shrink-0">
+                  <div className="flex items-center gap-3"><span className="text-2xl">🏦</span><h2 className="text-xl font-extrabold text-gray-800">Loans</h2></div>
+                  <button onClick={() => setActiveModal(null)} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 transition"><X className="w-6 h-6 text-gray-600" /></button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-5">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-gray-700 font-bold mb-2">Loan Type</label>
+                      <select value={loanType} onChange={e=>setLoanType(e.target.value)} className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none">
+                        <option value="personal">Personal</option>
+                        <option value="home">Home</option>
+                        <option value="education">Education</option>
+                        <option value="vehicle">Vehicle</option>
+                        <option value="business">Business</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-gray-700 font-bold mb-2">Amount (₹)</label>
+                      <input type="number" value={loanAmount} onChange={e=>setLoanAmount(e.target.value)} className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none" />
+                    </div>
+                    <div>
+                      <label className="block text-gray-700 font-bold mb-2">Tenure (months)</label>
+                      <input type="number" value={loanTenure} onChange={e=>setLoanTenure(Number(e.target.value))} className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none" />
+                    </div>
+                    <div>
+                      <label className="block text-gray-700 font-bold mb-2">Eligibility</label>
+                      <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 text-sm">{loanEligibility ? `Max eligible: ₹${Number(loanEligibility.eligible_amount).toLocaleString('en-IN')}` : 'Loading...'}</div>
+                    </div>
+                  </div>
+
+                  <div className="bg-white border border-gray-200 rounded-xl p-4">
+                    <p className="font-bold mb-2">Loan Info</p>
+                    {loanEligibility && (
+                      <div className="text-sm text-gray-600">
+                        {loanEligibility.available_loans.map(l => (
+                          <div key={l.type} className="mb-2"><strong>{l.type}</strong>: {l.interest_rate}% — Max ₹{Number(l.max_amount).toLocaleString('en-IN')} ({l.tenure_range})</div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {loanResult && (
+                    <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+                      <div className="font-bold">Application Submitted</div>
+                      <div className="text-sm">Status: {loanResult.loan_details.status}</div>
+                      <div className="text-sm">EMI: ₹{Number(loanResult.loan_details.emi).toLocaleString('en-IN')}</div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-6 bg-white border-t border-gray-100 shrink-0">
+                  <button onClick={async () => {
+                      if (!loanAmount || Number(loanAmount) <= 0) { showToast('Enter a valid loan amount', 'error'); return }
+                      setLoanLoading(true)
+                      try {
+                        const token = localStorage.getItem('token')
+                        if (!token) { showToast('Please login to apply for loans', 'error'); setLoanLoading(false); return }
+                        const res = await fetch(`${API_BASE}/api/loan/apply`, {
+                          method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                          body: JSON.stringify({ loan_type: loanType, amount: Number(loanAmount), tenure_months: Number(loanTenure) })
+                        })
+                        const text = await res.text().catch(()=>'')
+                        let payload = {}
+                        try { payload = text ? JSON.parse(text) : {} } catch(e) { payload = { message: text } }
+                        if (!res.ok) { showToast(payload.message || 'Loan application failed', 'error'); setLoanLoading(false); return }
+                        setLoanResult(payload)
+                        showToast(payload.message || 'Loan applied', 'success')
+                        setActiveModal(null)
+                      } catch (err) {
+                        console.error('Loan apply error', err)
+                        showToast('Error applying for loan', 'error')
+                      } finally { setLoanLoading(false) }
+                    }} className={`w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold text-lg hover:bg-red-800 transition flex items-center justify-center gap-2 ${loanLoading ? 'opacity-60 cursor-wait' : ''}`}>
+                    {loanLoading ? 'Processing...' : 'Apply for Loan'}
+                  </button>
                 </div>
 
               </div>
