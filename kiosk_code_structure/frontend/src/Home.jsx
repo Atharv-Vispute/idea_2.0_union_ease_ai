@@ -38,6 +38,8 @@ export default function Home({ lang }) {
     { id: 2, type: 'Rewards Credit', network: 'Visa', number: 'XXXX XXXX XXXX 8901', expiry: '05/27', status: 'Active', bg: 'from-gray-800 to-black' }
   ]);
   const [confirmBlockId, setConfirmBlockId] = useState(null);
+  const [confirmUnblockId, setConfirmUnblockId] = useState(null);
+  const [blockLoadingId, setBlockLoadingId] = useState(null);
   const [fdData, setFdData] = useState({ amount: '50000', tenure: 1 });
   const fdRates = [
     { years: 1, rate: 7.10, label: '1 Year' },
@@ -209,6 +211,31 @@ export default function Home({ lang }) {
     fetchTransactions()
   }, [activeModal])
 
+  // Fetch card status from backend when Card Management modal opens
+  useEffect(() => {
+    if (activeModal !== 'block') return
+    const token = localStorage.getItem('token')
+    if (!token) return
+
+    const fetchStatus = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/card/status`, { headers: { 'Authorization': `Bearer ${token}` } })
+        if (!res.ok) return
+        const data = await res.json()
+        const status = (data.card_status || '').toLowerCase()
+        if (status === 'blocked') {
+          setUserCards(prev => prev.map(c => ({ ...c, status: 'Blocked', bg: 'from-gray-300 to-gray-400' })))
+        } else {
+          setUserCards(prev => prev.map((c, idx) => ({ ...c, status: 'Active', bg: idx === 1 ? 'from-gray-800 to-black' : 'from-blue-700 to-blue-900' })))
+        }
+      } catch (err) {
+        console.error('Error fetching card status', err)
+      }
+    }
+
+    fetchStatus()
+  }, [activeModal])
+
   // Fund Transfer Logic
   const handleConfirmTransfer = async () => {
     const transferAmount = parseFloat(transferData.amount);
@@ -267,14 +294,55 @@ export default function Home({ lang }) {
     }
   };
 
-  // Block Card Logic
-  const handleBlockCard = (id) => {
-    setUserCards(prevCards => prevCards.map(card => 
-      card.id === id ? { ...card, status: 'Blocked', bg: 'from-gray-300 to-gray-400' } : card
-    ));
-    showToast("Card blocked successfully. A new card will be issued.", "success");
-    setConfirmBlockId(null);
-  };
+  // Block / Unblock Card Logic (calls backend)
+  const handleBlockCard = async (id) => {
+    const token = localStorage.getItem('token')
+    if (!token) { showToast('Please login to manage cards', 'error'); return }
+    setBlockLoadingId(id)
+    try {
+      const res = await fetch(`${API_BASE}/api/card/block`, {
+        method: 'POST', headers: { 'Authorization': `Bearer ${token}` }
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        showToast(data.message || 'Failed to block card', 'error')
+        return
+      }
+      // mark all cards as blocked (backend stores single card_status per account)
+      setUserCards(prevCards => prevCards.map(card => ({ ...card, status: 'Blocked', bg: 'from-gray-300 to-gray-400' })))
+      showToast(data.message || 'Card blocked successfully', 'success')
+      setConfirmBlockId(null)
+    } catch (err) {
+      console.error('Error blocking card', err)
+      showToast('Error blocking card', 'error')
+    } finally {
+      setBlockLoadingId(null)
+    }
+  }
+
+  const handleUnblockCard = async (id) => {
+    const token = localStorage.getItem('token')
+    if (!token) { showToast('Please login to manage cards', 'error'); return }
+    setBlockLoadingId(id)
+    try {
+      const res = await fetch(`${API_BASE}/api/card/unblock`, {
+        method: 'POST', headers: { 'Authorization': `Bearer ${token}` }
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        showToast(data.message || 'Failed to unblock card', 'error')
+        return
+      }
+      setUserCards(prevCards => prevCards.map(card => ({ ...card, status: 'Active', bg: 'from-blue-700 to-blue-900' })))
+      showToast(data.message || 'Card unblocked successfully', 'success')
+      setConfirmUnblockId(null)
+    } catch (err) {
+      console.error('Error unblocking card', err)
+      showToast('Error unblocking card', 'error')
+    } finally {
+      setBlockLoadingId(null)
+    }
+  }
 
   // Open FD Logic
   const handleOpenFD = () => {
@@ -565,7 +633,7 @@ export default function Home({ lang }) {
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
-                  {userCards.map(card => (
+                  {userCards.slice(0,1).map(card => (
                     <div key={card.id} className="border border-gray-200 rounded-2xl p-4 bg-white shadow-sm">
                       <div className={`w-full h-44 rounded-xl p-6 text-white flex flex-col justify-between shadow-md bg-gradient-to-r ${card.bg} relative overflow-hidden`}>
                         {card.status === 'Blocked' && (
@@ -592,7 +660,7 @@ export default function Home({ lang }) {
                             <div className="bg-red-50 border border-red-200 rounded-xl p-4 animate-[fadeIn_0.2s_ease-in]">
                               <div className="flex items-center gap-2 text-red-700 font-bold mb-3"><ShieldAlert className="w-5 h-5" /> Are you sure you want to block this card?</div>
                               <div className="flex gap-3">
-                                <button onClick={() => handleBlockCard(card.id)} className="flex-1 bg-red-600 text-white font-bold py-2 rounded-lg hover:bg-red-700 transition">Confirm Block</button>
+                                <button onClick={() => handleBlockCard(card.id)} disabled={blockLoadingId===card.id} className="flex-1 bg-red-600 text-white font-bold py-2 rounded-lg hover:bg-red-700 transition">{blockLoadingId===card.id ? 'Processing...' : 'Confirm Block'}</button>
                                 <button onClick={() => setConfirmBlockId(null)} className="flex-1 bg-white border border-gray-300 text-gray-700 font-bold py-2 rounded-lg hover:bg-gray-50 transition">Cancel</button>
                               </div>
                             </div>
@@ -600,6 +668,22 @@ export default function Home({ lang }) {
                             <button onClick={() => setConfirmBlockId(card.id)} className="w-full bg-gray-100 text-gray-700 font-bold py-3 rounded-xl hover:bg-red-50 hover:text-red-700 transition border border-transparent hover:border-red-200">
                               Block this Card
                             </button>
+                          )}
+                        </div>
+                      )}
+
+                      {card.status !== 'Active' && (
+                        <div className="mt-4">
+                          {confirmUnblockId === card.id ? (
+                            <div className="bg-green-50 border border-green-200 rounded-xl p-4 animate-[fadeIn_0.2s_ease-in]">
+                              <div className="flex items-center gap-2 text-green-700 font-bold mb-3"><ShieldCheck className="w-5 h-5" /> Do you want to unblock this card?</div>
+                              <div className="flex gap-3">
+                                <button onClick={() => handleUnblockCard(card.id)} disabled={blockLoadingId===card.id} className="flex-1 bg-green-600 text-white font-bold py-2 rounded-lg hover:bg-green-700 transition">{blockLoadingId===card.id ? 'Processing...' : 'Confirm Unblock'}</button>
+                                <button onClick={() => setConfirmUnblockId(null)} className="flex-1 bg-white border border-gray-300 text-gray-700 font-bold py-2 rounded-lg hover:bg-gray-50 transition">Cancel</button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button onClick={() => setConfirmUnblockId(card.id)} className="w-full bg-white border border-gray-200 text-gray-700 font-bold py-3 rounded-xl hover:bg-green-50 hover:text-green-700 transition">Unblock this Card</button>
                           )}
                         </div>
                       )}
