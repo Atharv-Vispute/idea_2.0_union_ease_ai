@@ -1,0 +1,80 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Landmark, Volume2, Mic } from 'lucide-react';
+import translations from './translation.json';
+
+const languages = [
+  { name: 'English', key: 'en', code: 'GB' },
+  { name: 'हिंदी', key: 'hi', code: 'IN' },
+  { name: 'मराठी', key: 'mr', code: 'IN' },
+  { name: 'தமிழ்', key: 'ta', code: 'IN' },
+  { name: 'বাংলা', key: 'bn', code: 'IN' },
+  { name: 'ગુજરાતી', key: 'gu', code: 'IN' },
+  { name: 'ਪੰਜਾਬੀ', key: 'pa', code: 'IN' },
+  { name: 'తెలుగు', key: 'te', code: 'IN' },
+];
+
+export default function LanguageSelector({ lang, setLang }) {
+  const navigate = useNavigate();
+  const t = translations[lang];
+
+  // Logic to handle language click and route change
+  const handleLanguageSelect = (selectedKey) => {
+    setLang(selectedKey);
+    navigate('/verify'); // Instantly move to Dashboard
+  };
+
+  return (
+    <div className="min-h-screen bg-[#fafafa] flex flex-col items-center pt-16 px-4 relative font-sans">
+      
+      {/* Live Demo Badge */}
+      <div className="absolute top-6 right-6 bg-[#d11c1c] text-white px-3 py-1.5 rounded-full text-xs font-bold tracking-wider flex items-center gap-2 shadow-sm">
+        <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
+        LIVE DEMO
+      </div>
+
+      {/* Bank Logo */}
+      <div className="w-24 h-24 bg-[#d11c1c] rounded-full flex items-center justify-center shadow-lg mb-8">
+        <Landmark className="text-white w-10 h-10" />
+      </div>
+
+      <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 mb-6 text-center tracking-tight">
+        {t.greeting}
+      </h1>
+
+      <button className="bg-[#fce8e8] text-[#d11c1c] px-6 py-2.5 rounded-full flex items-center gap-2 text-sm font-semibold mb-10 hover:bg-[#fbd5d5] transition-colors">
+        <Volume2 className="w-4 h-4" />
+        {t.tap_hear}
+      </button> 
+
+      <p className="text-gray-500 text-lg font-medium mb-6 text-center">
+        {t.select_lang}
+      </p>
+
+      {/* Language Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-2xl mb-16">
+        {languages.map((l) => (
+          <button 
+            key={l.key}
+            onClick={() => handleLanguageSelect(l.key)}
+            className="bg-white border border-gray-200 rounded-2xl p-5 flex items-center justify-center gap-4 hover:border-[#d11c1c] hover:shadow-md transition-all duration-200"
+          >
+            <span className="text-xs font-bold text-gray-400">{l.code}</span>
+            <span className="text-xl font-bold text-gray-800">{l.name}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Footer Mic */}
+      <div className="flex flex-col items-center gap-4 mt-auto mb-12">
+        <button className="w-16 h-16 bg-[#fce8e8] text-[#d11c1c] rounded-full flex items-center justify-center hover:bg-[#d11c1c] hover:text-white transition-all shadow-sm hover:shadow-md">
+          <Mic className="w-6 h-6" />
+        </button>
+        <p className="text-gray-500 text-sm font-medium">
+          {t.speak_tap}
+        </p>
+      </div>
+
+    </div>
+  );
+}

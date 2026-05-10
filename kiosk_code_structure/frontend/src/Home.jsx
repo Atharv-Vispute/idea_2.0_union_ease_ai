@@ -1,0 +1,581 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { 
+  Landmark, Volume2, Mic, Eye, EyeOff, Home as HomeIcon, 
+  ShieldCheck, ArrowLeft, LogOut, MessageCircle, 
+  X, Download, Printer, Calendar, ArrowRight, AlertCircle, CheckCircle2, ShieldAlert, Lock
+} from 'lucide-react';
+import translations from './translation.json';
+
+export default function Home({ lang }) {
+  const navigate = useNavigate();
+  const t = translations[lang] || translations['en']; 
+
+  // --- 1. GLOBAL DASHBOARD STATES ---
+  const [showBalance, setShowBalance] = useState(true);
+  const [timeLeft, setTimeLeft] = useState(600);
+  const [activeModal, setActiveModal] = useState(null); 
+  const [balance, setBalance] = useState(123456.78);
+  const [toast, setToast] = useState({ visible: false, message: '', type: 'info' });
+  const [currentAccount, setCurrentAccount] = useState('')
+
+  // --- 2. NEW: IDLE LOCK STATES ---
+  const [isIdleLocked, setIsIdleLocked] = useState(false);
+  const [unlockStep, setUnlockStep] = useState('prompt'); // 'prompt' or 'pin'
+  const [mpin, setMpin] = useState('');
+
+  // --- 3. OTHER COMPONENT STATES ---
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const transactions = [
+    { id: 1, title: "Swiggy Food Order", date: "12 Mar 2026", amount: 2500, type: "debit" },
+    { id: 2, title: "Salary Credit — TATA Consultancy", date: "10 Mar 2026", amount: 45000, type: "credit" },
+    { id: 3, title: "MSEB Electricity Bill", date: "09 Mar 2026", amount: 800, type: "debit" },
+    { id: 4, title: "ATM Withdrawal", date: "07 Mar 2026", amount: 5000, type: "debit" },
+    { id: 5, title: "UPI to Priya S", date: "05 Mar 2026", amount: 1500, type: "debit" },
+  ];
+  const [transferData, setTransferData] = useState({ name: '', account: '', ifsc: '', amount: '', remarks: '', isImps: true });
+  const [userCards, setUserCards] = useState([
+    { id: 1, type: 'Premium Debit', network: 'RuPay', number: 'XXXX XXXX XXXX 4521', expiry: '12/28', status: 'Active', bg: 'from-blue-700 to-blue-900' },
+    { id: 2, type: 'Rewards Credit', network: 'Visa', number: 'XXXX XXXX XXXX 8901', expiry: '05/27', status: 'Active', bg: 'from-gray-800 to-black' }
+  ]);
+  const [confirmBlockId, setConfirmBlockId] = useState(null);
+  const [fdData, setFdData] = useState({ amount: '50000', tenure: 1 });
+  const fdRates = [
+    { years: 1, rate: 7.10, label: '1 Year' },
+    { years: 2, rate: 7.25, label: '2 Years' },
+    { years: 3, rate: 7.30, label: '3 Years' },
+    { years: 5, rate: 7.00, label: '5 Years' }
+  ];
+  const selectedRateObj = fdRates.find(r => r.years === Number(fdData.tenure)) || fdRates[0];
+  const principal = parseFloat(fdData.amount) || 0;
+  const rateDecimal = selectedRateObj.rate / 100;
+  const maturityAmount = principal * Math.pow((1 + rateDecimal / 4), 4 * selectedRateObj.years);
+  const [complaintData, setComplaintData] = useState({ category: 'Transaction Issue', subject: '', details: '', contact: '' });
+
+
+  // --- HELPER FUNCTIONS ---
+  const showToast = (message, type = 'info') => {
+    setToast({ visible: true, message, type });
+    setTimeout(() => setToast(prev => ({ ...prev, visible: false })), 3500);
+  };
+
+  const handleEndSession = () => navigate('/'); 
+
+  // --- NEW: INACTIVITY TRACKER LOGIC ---
+  useEffect(() => {
+    let idleTimer;
+
+    const handleUserActivity = () => {
+      // If the screen is already locked, don't keep resetting the timer
+      if (!isIdleLocked) {
+        clearTimeout(idleTimer);
+        // Set lock timer for 10 seconds (10000 ms)
+        idleTimer = setTimeout(() => {
+          setIsIdleLocked(true);
+          setUnlockStep('prompt'); // Reset to the "Tap to unlock" screen
+        }, 20000); 
+      }
+    };
+
+    // Start the timer initially
+    handleUserActivity();
+
+    // Listen for ANY interaction to prove the user is still there
+    window.addEventListener('mousemove', handleUserActivity);
+    window.addEventListener('mousedown', handleUserActivity);
+    window.addEventListener('keypress', handleUserActivity);
+    window.addEventListener('touchstart', handleUserActivity);
+    window.addEventListener('scroll', handleUserActivity);
+
+    // Cleanup listeners when component unmounts
+    return () => {
+      clearTimeout(idleTimer);
+      window.removeEventListener('mousemove', handleUserActivity);
+      window.removeEventListener('mousedown', handleUserActivity);
+      window.removeEventListener('keypress', handleUserActivity);
+      window.removeEventListener('touchstart', handleUserActivity);
+      window.removeEventListener('scroll', handleUserActivity);
+    };
+  }, [isIdleLocked]); // Re-bind if lock state changes
+
+  // load current account saved at login
+  useEffect(() => {
+    try {
+      const acct = localStorage.getItem('current_account') || ''
+      setCurrentAccount(acct)
+    } catch (e) {
+      setCurrentAccount('')
+    }
+  }, [])
+
+  const handleMpinSubmit = () => {
+    // Use last 4 digits of `current_account` if available, otherwise fall back to demo 4521
+    const last4 = (currentAccount || '').slice(-4) || '4521'
+    if (mpin === last4) {
+      setIsIdleLocked(false);
+      setMpin('');
+      setUnlockStep('prompt');
+      showToast("Session Unlocked Successfully", "success");
+    } else {
+      showToast(`Incorrect M-PIN. Try ${last4} for this demo.`, "error");
+      setMpin('');
+    }
+  };
+
+
+  // Timer Logic
+  useEffect(() => {
+    if (timeLeft <= 0) { handleEndSession(); return; }
+    const timer = setInterval(() => setTimeLeft(prev => prev - 1), 1000);
+    return () => clearInterval(timer);
+  }, [timeLeft]);
+
+  const minutes = Math.floor(timeLeft / 60);
+  const seconds = timeLeft % 60;
+  const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+  // Mini Statement Logic
+  const handleDateFilter = () => {
+    if (startDate && endDate) {
+      const diffDays = Math.ceil(Math.abs(new Date(endDate) - new Date(startDate)) / (1000 * 60 * 60 * 24)); 
+      if (diffDays > 90) showToast("Maximum statement limit is 3 months.", "error");
+      else showToast("Fetching records from database...", "success");
+    } else { showToast("Please select both start and end dates.", "error"); }
+  };
+
+  // Fund Transfer Logic
+  const handleConfirmTransfer = () => {
+    const transferAmount = parseFloat(transferData.amount);
+    if (!transferData.account || !transferData.amount) { showToast("Please enter the Account Number and Amount.", "error"); return; }
+    if (transferData.account.length < 10) { showToast("Incorrect Account Number. Beneficiary not found.", "error"); return; }
+    if (transferAmount > balance) { showToast(`Insufficient Balance. You only have ₹${balance}.`, "error"); return; }
+
+    setBalance(prevBalance => prevBalance - transferAmount);
+    showToast(`₹${transferAmount} transferred successfully!`, "success"); 
+    setTransferData({name: '', account: '', ifsc: '', amount: '', remarks: '', isImps: true});
+    setActiveModal(null);
+  };
+
+  // Block Card Logic
+  const handleBlockCard = (id) => {
+    setUserCards(prevCards => prevCards.map(card => 
+      card.id === id ? { ...card, status: 'Blocked', bg: 'from-gray-300 to-gray-400' } : card
+    ));
+    showToast("Card blocked successfully. A new card will be issued.", "success");
+    setConfirmBlockId(null);
+  };
+
+  // Open FD Logic
+  const handleOpenFD = () => {
+    if (principal < 1000) { showToast("Minimum FD amount is ₹1,000", "error"); return; }
+    if (principal > balance) { showToast(`Insufficient balance. You only have ₹${balance}`, "error"); return; }
+    
+    setBalance(prev => prev - principal);
+    showToast(`Successfully opened Fixed Deposit for ₹${principal}!`, "success");
+    setActiveModal(null);
+  };
+
+  // Register Complaint Logic
+  const handleSubmitComplaint = () => {
+    if (!complaintData.subject || !complaintData.details || !complaintData.contact) {
+      showToast("Please fill in all the details to register your complaint.", "error");
+      return;
+    }
+    if (complaintData.contact.length !== 10) {
+      showToast("Please enter a valid 10-digit mobile number.", "error");
+      return;
+    }
+    const ticketId = Math.floor(10000 + Math.random() * 90000);
+    showToast(`Complaint registered successfully! Ticket ID: #UBI${ticketId}`, "success");
+    setComplaintData({ category: 'Transaction Issue', subject: '', details: '', contact: '' });
+    setActiveModal(null);
+  };
+
+  return (
+    <div className="min-h-screen w-screen bg-gray-200 flex items-center justify-center font-sans relative">
+      <div className="w-screen bg-gray-50 rounded-2xl shadow-2xl relative overflow-hidden flex flex-col h-screen">
+        
+        {/* ========================================= */}
+        {/* NEW: THE IDLE LOCK SCREEN OVERLAY         */}
+        {/* ========================================= */}
+        {isIdleLocked && (
+          <div className="absolute inset-0 z-[999] bg-black/80 backdrop-blur-md flex items-center justify-center transition-all animate-[fadeIn_0.3s_ease-in]">
+            <div className="bg-white p-8 rounded-3xl shadow-2xl flex flex-col items-center text-center max-w-sm w-full mx-4">
+              
+              <div className="bg-red-50 p-4 rounded-full mb-4">
+                <Lock className="w-12 h-12 text-[#d11c1c]" />
+              </div>
+              
+              <h2 className="text-2xl font-bold text-gray-800 mb-2">Screen Locked</h2>
+              <p className="text-gray-500 mb-8 font-medium">For your security, this session was hidden due to inactivity.</p>
+
+              {unlockStep === 'prompt' ? (
+                <button 
+                  onClick={() => setUnlockStep('pin')}
+                  className="w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold text-lg hover:bg-red-800 transition shadow-lg flex items-center justify-center gap-2"
+                >
+                  Tap to Unlock
+                </button>
+              ) : (
+                <div className="w-full flex flex-col gap-4 animate-[slideUp_0.2s_ease-out]">
+                  <p className="text-sm font-bold text-gray-600 uppercase tracking-wider">Enter M-PIN</p>
+                  <p className="text-xs text-gray-400 -mt-3">(Last 4 digits of A/C)</p>
+                  
+                  <input 
+                    type="password" 
+                    maxLength="4"
+                    value={mpin}
+                    onChange={(e) => setMpin(e.target.value.replace(/\D/g, ''))} // Numbers only
+                    placeholder="• • • •"
+                    className="text-center text-4xl tracking-[0.5em] font-bold border-b-4 border-gray-300 focus:border-[#d11c1c] outline-none bg-transparent py-2 transition-colors w-full"
+                    autoFocus
+                  />
+                  
+                  <button 
+                    onClick={handleMpinSubmit}
+                    className="mt-4 w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold text-lg hover:bg-red-800 transition shadow-md"
+                  >
+                    Unlock Session
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* FLOATING TOAST UI */}
+        <div className={`absolute top-6 left-1/2 transform -translate-x-1/2 z-[1000] transition-all duration-500 ease-out ${toast.visible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-10 pointer-events-none'}`}>
+          <div className={`flex items-center gap-3 px-6 py-4 rounded-full shadow-2xl text-white font-bold tracking-wide ${toast.type === 'error' ? 'bg-red-600' : 'bg-green-600'}`}>
+            {toast.type === 'error' ? <AlertCircle className="w-6 h-6" /> : <CheckCircle2 className="w-6 h-6" />}
+            {toast.message}
+          </div>
+        </div>
+
+        {/* HEADER */}
+        <header className="w-full bg-red-700 text-white px-6 py-4 flex justify-between items-center shadow-md z-20 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="bg-white p-2 rounded-full"><Landmark className="text-red-700 w-6 h-6" /></div>
+            <div>
+              <h2 className="font-bold text-lg m-0 leading-tight">Union Bank of India</h2>
+              <p className="text-xs text-red-200 m-0">UnionTrust | AI Self-Service</p>
+            </div>
+          </div>
+          <div className="bg-white bg-opacity-20 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 border border-white border-opacity-30 text-white">
+            <div className="w-3 h-3 bg-green-400 rounded-full animate-pulse shadow-sm" /> LIVE DEMO
+          </div>
+        </header>
+
+        {/* MIDDLE WRAPPER */}
+        <div className="flex-1 relative flex flex-col overflow-hidden">
+          
+          {/* DASHBOARD CONTENT */}
+          <main className="flex-1 overflow-y-auto p-6">
+            <h2 className="text-2xl font-bold text-center mb-6 text-gray-800">{t.welcome_name} 👋</h2>
+
+            <div className="bg-red-700 rounded-2xl p-8 text-white relative shadow-lg mb-8">
+              <p className="text-red-200 mb-1 font-medium">{t.avail_bal}</p>
+              <h1 className="text-4xl font-bold tracking-widest mb-4">
+                {showBalance ? `₹ ${balance.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}` : '₹ ••••••••'}
+              </h1>
+              <p className="text-sm text-red-200">A/C: XXXX XXXX 4521 • {t.savings_acc}</p>
+              <button onClick={() => setShowBalance(!showBalance)} className="absolute top-1/2 transform -translate-y-1/2 right-6 bg-white bg-opacity-20 p-3 rounded-full hover:bg-opacity-40 transition-all cursor-pointer z-20">
+                {showBalance ? <EyeOff className="w-6 h-6 text-white" /> : <Eye className="w-6 h-6 text-white" />}
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between mb-6 bg-white p-3 rounded-xl shadow-sm border border-gray-200">
+              <div className="flex items-center gap-2 text-sm text-gray-600 font-medium px-2">
+                <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse" /> {t.ai_active}
+              </div>
+              <div className="flex gap-2">
+                <button className="bg-red-100 text-red-700 p-2 rounded-lg hover:bg-red-700 hover:text-white transition"><Mic className="w-5 h-5" /></button>
+                <button className="bg-red-100 text-red-700 p-2 rounded-lg hover:bg-red-700 hover:text-white transition"><Volume2 className="w-5 h-5" /></button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              {[
+                { id: 'balance', label: t.check_bal, icon: "💰" },
+                { id: 'statement', label: t.mini_stmt, icon: "📋" },
+                { id: 'transfer', label: t.fund_transfer, icon: "💸" },
+                { id: 'block', label: t.block_card, icon: "🔒" },
+                { id: 'fd', label: t.open_fd, icon: "🏛️" },
+                { id: 'complaint', label: t.reg_complaint, icon: "📝" },
+              ].map((item, idx) => (
+                <button 
+                  key={idx} 
+                  onClick={() => {
+                    if(item.id === 'statement') setActiveModal('statement');
+                    if(item.id === 'transfer') setActiveModal('transfer');
+                    if(item.id === 'block') setActiveModal('block'); 
+                    if(item.id === 'fd') setActiveModal('fd'); 
+                    if(item.id === 'complaint') setActiveModal('complaint'); 
+                  }}
+                  className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 flex flex-col items-center justify-center gap-3 hover:shadow-md hover:border-red-200 transition-all"
+                >
+                  <span className="text-3xl">{item.icon}</span>
+                  <span className="font-bold text-gray-700 text-center">{item.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-8 bg-white border-2 border-red-100 rounded-xl p-2 flex items-center shadow-sm">
+              <div className="bg-red-50 p-2 rounded-lg ml-1">
+                <MessageCircle className="text-red-700 w-6 h-6" />
+              </div>
+              <input type="text" placeholder={t.ask_ai} className="flex-1 px-4 outline-none text-gray-700 bg-transparent font-medium" />
+            </div>
+          </main>
+
+          {/* ========================================= */}
+          {/* MODALS SECTION                            */}
+          {/* ========================================= */}
+          {activeModal === 'statement' && (
+            <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm transition-opacity">
+              <div className="bg-white w-full max-w-2xl rounded-t-3xl shadow-2xl flex flex-col h-[95%] animate-[slideUp_0.3s_ease-out]">
+                <div className="flex justify-between items-center p-6 border-b border-gray-100 shrink-0">
+                  <div className="flex items-center gap-3"><span className="text-2xl">📋</span><div><h2 className="text-xl font-extrabold text-gray-800">Mini Statement</h2><p className="text-sm text-gray-500 font-medium">A/C: XXXX XXXX 4521 • Last 5 transactions</p></div></div>
+                  <button onClick={() => setActiveModal(null)} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 transition"><X className="w-6 h-6 text-gray-600" /></button>
+                </div>
+                
+                <div className="p-4 bg-gray-50 border-b border-gray-100 flex flex-col sm:flex-row gap-4 items-center justify-between shrink-0">
+                  <div className="flex items-center gap-2 w-full">
+                    <Calendar className="w-5 h-5 text-gray-400" />
+                    <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-700 outline-none focus:border-red-500 flex-1"/>
+                    <span className="text-gray-400 font-bold">to</span>
+                    <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-700 outline-none focus:border-red-500 flex-1"/>
+                  </div>
+                  <button onClick={handleDateFilter} className="bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-bold whitespace-nowrap hover:bg-gray-900 transition w-full sm:w-auto">Filter</button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-2">
+                  <div className="border border-gray-100 rounded-2xl m-4 overflow-hidden shadow-sm bg-white">
+                    {transactions.map((txn, idx) => (
+                      <div key={txn.id} className={`flex justify-between items-center p-5 ${idx !== transactions.length - 1 ? 'border-b border-gray-100' : ''}`}>
+                        <div><h4 className="font-bold text-gray-800">{txn.title}</h4><p className="text-sm text-gray-400 mt-1">{txn.date}</p></div>
+                        <div className={`text-lg font-extrabold ${txn.type === 'credit' ? 'text-green-600' : 'text-red-600'}`}>
+                          {txn.type === 'credit' ? '+' : '-'}₹{txn.amount.toLocaleString('en-IN')}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-6 bg-white border-t border-gray-100 flex gap-4 shrink-0">
+                  <button className="flex-1 flex items-center justify-center gap-2 border-2 border-gray-200 text-gray-700 py-3 rounded-xl font-bold hover:bg-gray-50 transition"><Download className="w-5 h-5" /> Download</button>
+                  <button className="flex-1 flex items-center justify-center gap-2 border-2 border-gray-200 text-gray-700 py-3 rounded-xl font-bold hover:bg-gray-50 transition"><Printer className="w-5 h-5" /> Print</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeModal === 'transfer' && (
+            <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm transition-opacity">
+              <div className="bg-white w-full max-w-2xl rounded-t-3xl shadow-2xl flex flex-col h-[95%] animate-[slideUp_0.3s_ease-out]">
+                
+                <div className="flex justify-between items-center p-6 border-b border-gray-100 shrink-0">
+                  <div className="flex items-center gap-3"><span className="text-2xl">💸</span><h2 className="text-xl font-extrabold text-gray-800">Fund Transfer</h2></div>
+                  <button onClick={() => setActiveModal(null)} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 transition"><X className="w-6 h-6 text-gray-600" /></button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-5">
+                  <div><label className="block text-gray-700 font-bold mb-2">Beneficiary Name</label><input type="text" value={transferData.name} onChange={e => setTransferData({...transferData, name: e.target.value})} placeholder="e.g. Suresh Kumar" className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600"/></div>
+                  <div><label className="block text-gray-700 font-bold mb-2">Account Number</label><input type="number" value={transferData.account} onChange={e => setTransferData({...transferData, account: e.target.value})} placeholder="9876543210" className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600"/></div>
+                  <div><label className="block text-gray-700 font-bold mb-2">IFSC Code</label><input type="text" value={transferData.ifsc} onChange={e => setTransferData({...transferData, ifsc: e.target.value})} placeholder="UBIN0543210" className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600 uppercase"/></div>
+                  <div><label className="block text-gray-700 font-bold mb-2">Amount (₹)</label><input type="number" value={transferData.amount} onChange={e => setTransferData({...transferData, amount: e.target.value})} placeholder="2000" className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600 font-bold text-lg"/></div>
+                  <div><label className="block text-gray-700 font-bold mb-2">Remarks</label><input type="text" value={transferData.remarks} onChange={e => setTransferData({...transferData, remarks: e.target.value})} placeholder="Payment" className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600"/></div>
+
+                  <div className="flex items-center justify-between p-4 border border-gray-200 rounded-xl bg-gray-50">
+                    <div>
+                      <p className="font-bold text-gray-800">Transfer Mode: IMPS (Instant)</p>
+                      <p className="text-sm text-gray-500">Money will be transferred instantly</p>
+                    </div>
+                    <div className={`w-12 h-6 rounded-full cursor-pointer relative transition-colors duration-300 ${transferData.isImps ? 'bg-red-600' : 'bg-gray-300'}`} onClick={() => setTransferData({...transferData, isImps: !transferData.isImps})}>
+                      <div className={`w-5 h-5 bg-white rounded-full absolute top-0.5 transition-all shadow-sm ${transferData.isImps ? 'left-6' : 'left-0.5'}`}></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-6 bg-white border-t border-gray-100 shrink-0">
+                  <button onClick={handleConfirmTransfer} className="w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold text-lg hover:bg-red-800 transition flex items-center justify-center gap-2 shadow-md">
+                    Confirm Transfer <ArrowRight className="w-5 h-5" />
+                  </button>
+                </div>
+
+              </div>
+            </div>
+          )}
+
+          {activeModal === 'block' && (
+            <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm transition-opacity">
+              <div className="bg-white w-full max-w-2xl rounded-t-3xl shadow-2xl flex flex-col h-[90%] animate-[slideUp_0.3s_ease-out]">
+                
+                <div className="flex justify-between items-center p-6 border-b border-gray-100 shrink-0">
+                  <div className="flex items-center gap-3"><span className="text-2xl">🔒</span><div><h2 className="text-xl font-extrabold text-gray-800">Card Management</h2><p className="text-sm text-gray-500 font-medium">Temporarily or permanently block your cards</p></div></div>
+                  <button onClick={() => { setActiveModal(null); setConfirmBlockId(null); }} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 transition"><X className="w-6 h-6 text-gray-600" /></button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
+                  {userCards.map(card => (
+                    <div key={card.id} className="border border-gray-200 rounded-2xl p-4 bg-white shadow-sm">
+                      <div className={`w-full h-44 rounded-xl p-6 text-white flex flex-col justify-between shadow-md bg-gradient-to-r ${card.bg} relative overflow-hidden`}>
+                        {card.status === 'Blocked' && (
+                          <div className="absolute inset-0 bg-white/40 flex items-center justify-center backdrop-blur-[2px]">
+                            <span className="border-4 border-red-600 text-red-600 font-black text-3xl px-4 py-2 rounded-lg transform -rotate-12 tracking-widest bg-white/80">BLOCKED</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between items-start">
+                          <span className="font-bold text-lg opacity-90 tracking-wide">{card.type}</span>
+                          <span className="font-extrabold italic text-xl">{card.network}</span>
+                        </div>
+                        <div>
+                          <p className="font-mono text-xl tracking-[0.15em] mb-2">{card.number}</p>
+                          <div className="flex justify-between text-sm opacity-80 uppercase font-bold tracking-wider">
+                            <span>Valid Thru: {card.expiry}</span>
+                            <span>{card.status}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {card.status === 'Active' && (
+                        <div className="mt-4">
+                          {confirmBlockId === card.id ? (
+                            <div className="bg-red-50 border border-red-200 rounded-xl p-4 animate-[fadeIn_0.2s_ease-in]">
+                              <div className="flex items-center gap-2 text-red-700 font-bold mb-3"><ShieldAlert className="w-5 h-5" /> Are you sure you want to block this card?</div>
+                              <div className="flex gap-3">
+                                <button onClick={() => handleBlockCard(card.id)} className="flex-1 bg-red-600 text-white font-bold py-2 rounded-lg hover:bg-red-700 transition">Confirm Block</button>
+                                <button onClick={() => setConfirmBlockId(null)} className="flex-1 bg-white border border-gray-300 text-gray-700 font-bold py-2 rounded-lg hover:bg-gray-50 transition">Cancel</button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button onClick={() => setConfirmBlockId(card.id)} className="w-full bg-gray-100 text-gray-700 font-bold py-3 rounded-xl hover:bg-red-50 hover:text-red-700 transition border border-transparent hover:border-red-200">
+                              Block this Card
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+              </div>
+            </div>
+          )}
+
+          {activeModal === 'fd' && (
+            <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm transition-opacity">
+              <div className="bg-white w-full max-w-2xl rounded-t-3xl shadow-2xl flex flex-col h-[95%] animate-[slideUp_0.3s_ease-out]">
+                
+                <div className="flex justify-between items-center p-6 border-b border-gray-100 shrink-0">
+                  <div className="flex items-center gap-3"><span className="text-2xl">🏛️</span><h2 className="text-xl font-extrabold text-gray-800">Open Fixed Deposit</h2></div>
+                  <button onClick={() => setActiveModal(null)} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 transition"><X className="w-6 h-6 text-gray-600" /></button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
+                  <div className="border border-gray-200 rounded-2xl p-4">
+                    <h3 className="font-bold text-gray-800 mb-3">Current FD Rates</h3>
+                    <div className="grid grid-cols-2 gap-3">
+                      {fdRates.map(rate => (
+                        <button 
+                          key={rate.years}
+                          onClick={() => setFdData({...fdData, tenure: rate.years})}
+                          className={`p-4 rounded-xl flex flex-col items-center justify-center transition border-2 
+                            ${fdData.tenure === rate.years ? 'bg-red-50 border-[#d11c1c]' : 'bg-gray-50 border-transparent hover:border-gray-200'}`}
+                        >
+                          <span className="text-sm text-gray-500 mb-1">{rate.label}</span>
+                          <span className="font-black text-[#d11c1c] text-xl">{rate.rate.toFixed(2)}%</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div><label className="block text-gray-700 font-bold mb-2">Deposit Amount (₹)</label><input type="number" value={fdData.amount} onChange={e => setFdData({...fdData, amount: e.target.value})} placeholder="e.g. 50000" className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600 font-bold text-lg"/></div>
+                  
+                  <div>
+                    <label className="block text-gray-700 font-bold mb-2">Tenure</label>
+                    <select value={fdData.tenure} onChange={e => setFdData({...fdData, tenure: Number(e.target.value)})} className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600 bg-white">
+                      {fdRates.map(rate => (
+                        <option key={rate.years} value={rate.years}>{rate.label} — {rate.rate.toFixed(2)}% p.a.</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="bg-[#fdf0f0] border border-red-100 rounded-xl p-5 mt-2 shadow-sm">
+                    <div className="flex justify-between items-center mb-2"><span className="text-gray-600 font-medium">Interest Rate</span><span className="font-bold text-gray-900">{selectedRateObj.rate.toFixed(2)}% p.a.</span></div>
+                    <div className="flex justify-between items-center"><span className="text-gray-600 font-medium">Maturity Amount (approx)</span><span className="font-black text-lg text-gray-900">₹{maturityAmount.toLocaleString('en-IN', {maximumFractionDigits: 0})}</span></div>
+                  </div>
+                </div>
+
+                <div className="p-6 bg-white border-t border-gray-100 shrink-0">
+                  <button onClick={handleOpenFD} className="w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold text-lg hover:bg-red-800 transition shadow-md">Open FD</button>
+                </div>
+
+              </div>
+            </div>
+          )}
+
+          {activeModal === 'complaint' && (
+            <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm transition-opacity">
+              <div className="bg-white w-full max-w-2xl rounded-t-3xl shadow-2xl flex flex-col h-[95%] animate-[slideUp_0.3s_ease-out]">
+                
+                <div className="flex justify-between items-center p-6 border-b border-gray-100 shrink-0">
+                  <div className="flex items-center gap-3"><span className="text-2xl">📝</span><h2 className="text-xl font-extrabold text-gray-800">Register Complaint</h2></div>
+                  <button onClick={() => setActiveModal(null)} className="p-2 bg-gray-100 rounded-full hover:bg-gray-200 transition"><X className="w-6 h-6 text-gray-600" /></button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-5">
+                  <div>
+                    <label className="block text-gray-700 font-bold mb-2">Complaint Category</label>
+                    <select value={complaintData.category} onChange={e => setComplaintData({...complaintData, category: e.target.value})} className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600 bg-white">
+                      <option value="Transaction Issue">Transaction Issue</option>
+                      <option value="Card Issue">Card Issue</option>
+                      <option value="Account Login Issue">Account Login Issue</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 font-bold mb-2">Subject</label>
+                    <input type="text" value={complaintData.subject} onChange={e => setComplaintData({...complaintData, subject: e.target.value})} placeholder="Brief description of your issue" className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600"/>
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 font-bold mb-2">Details</label>
+                    <textarea value={complaintData.details} onChange={e => setComplaintData({...complaintData, details: e.target.value})} placeholder="Explain your issue in detail..." rows="4" className="w-full border border-gray-300 rounded-xl px-4 py-3 outline-none focus:border-red-600 resize-none"></textarea>
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 font-bold mb-2">Contact Number</label>
+                    <div className="flex items-center border border-gray-300 rounded-xl px-4 py-3 focus-within:border-red-600 transition-colors bg-white">
+                      <span className="text-gray-500 font-bold mr-2">+91</span>
+                      <input type="text" maxLength="10" value={complaintData.contact} onChange={e => setComplaintData({...complaintData, contact: e.target.value.replace(/\D/g, '')})} placeholder="9876543210" className="flex-1 outline-none bg-transparent"/>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-6 bg-white border-t border-gray-100 shrink-0">
+                  <button onClick={handleSubmitComplaint} className="w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold text-lg hover:bg-red-800 transition shadow-md">
+                    Submit Complaint
+                  </button>
+                </div>
+
+              </div>
+            </div>
+          )}
+
+        </div>
+
+        {/* FOOTER */}
+        <footer className="bg-white border-t border-gray-200 px-6 py-4 flex justify-between items-center text-xs uppercase font-bold text-gray-500 z-20 shrink-0">
+          <button onClick={() => navigate(-1)} className="flex flex-col items-center gap-1 hover:text-red-700"><ArrowLeft className="w-5 h-5" />{t.nav_back}</button>
+          <button className="flex flex-col items-center gap-1 text-red-700"><HomeIcon className="w-5 h-5" />{t.nav_home}</button>
+          <button className="flex flex-col items-center gap-1 text-green-600"><ShieldCheck className="w-5 h-5" />{t.nav_secure}</button>
+          <div className="flex flex-col items-center gap-1 text-gray-400">
+            <span className={`text-xs px-2 rounded font-mono ${timeLeft < 60 ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-600'}`}>{formattedTime}</span>
+            {t.nav_session}
+          </div>
+          <button onClick={handleEndSession} className="flex flex-col items-center gap-1 text-red-500 hover:text-red-700"><LogOut className="w-5 h-5" />{t.nav_end}</button>
+        </footer>
+
+      </div>
+    </div>
+  );
+}

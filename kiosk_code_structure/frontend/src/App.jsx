@@ -1,9 +1,34 @@
+import React, { useState } from 'react';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import LanguageSelector from './LanguageSelector';
+import Home from './Home';
+import Verification from './Verification';
+
 function App() {
+  // Global state to track language across all routes (default: English)
+  const [lang, setLang] = useState('en');
+
   return (
-    <div className="w-screen h-screen bg-gray-900 flex items-center justify-center">
-      <h1 className="text-white text-4xl font-bold">UnionEase AI</h1>
-    </div>
-  )
+    <Router>
+      <Routes>
+        {/* Route 1: The Initial Kiosk Screen */}
+        <Route 
+          path="/" 
+          element={<LanguageSelector lang={lang} setLang={setLang} />} 
+        />
+        
+        {/* Route 2: The Main Dashboard */}
+        <Route 
+          path="/home" 
+          element={<Home lang={lang} />} 
+        />
+        <Route
+        path="/verify"
+        element={<Verification lang={lang } /> }
+        />
+      </Routes>
+    </Router>
+  );
 }
 
-export default App
+export default App;
