@@ -29,7 +29,11 @@
     "scan_complete": "Scan complete!",
     "proceed_btn": "Proceed",
     "verify_failed": "Verification Failed",
-    "try_again": "Adjust lighting and Try Again"
+    "try_again": "Adjust lighting and Try Again",
+    "help_call": "Help Call",
+    "listening": "Listening...",
+    "thinking": "Thinking...",
+    "speaking": "Speaking..."
   },
   "hi": {
     "greeting": "नमस्ते! मैं आपका UnionTrust AI बैंकिंग सहायक हूँ।",
@@ -60,7 +64,11 @@
     "scan_complete": "स्कैन पूरा हुआ!",
     "proceed_btn": "आगे बढ़ें",
     "verify_failed": "सत्यापन विफल रहा",
-    "try_again": "लाइटिंग ठीक करें और पुनः प्रयास करें"
+    "try_again": "लाइटिंग ठीक करें और पुनः प्रयास करें",
+    "help_call": "मदद कॉल",
+    "listening": "सुन रहे हैं...",
+    "thinking": "सोच रहे हैं...",
+    "speaking": "बोल रहे हैं..."
   },
   "mr": {
     "greeting": "नमस्कार! मी तुमचा युनियनट्रस्ट एआय बँकिंग सहाय्यक आहे.",

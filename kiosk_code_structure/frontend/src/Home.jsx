@@ -6,6 +6,7 @@ import {
   X, Download, Printer, Calendar, ArrowRight, AlertCircle, CheckCircle2, ShieldAlert, Lock
 } from 'lucide-react';
 import translations from './translation.json';
+import VoiceAssistant from './components/VoiceAssistant';
 
 export default function Home({ lang }) {
   const navigate = useNavigate();
@@ -15,7 +16,8 @@ export default function Home({ lang }) {
   // --- 1. GLOBAL DASHBOARD STATES ---
   const [showBalance, setShowBalance] = useState(true);
   const [timeLeft, setTimeLeft] = useState(600);
-  const [activeModal, setActiveModal] = useState(null); 
+  const [activeModal, setActiveModal] = useState(null);
+  const [showVoiceAssistant, setShowVoiceAssistant] = useState(false);
   const [balance, setBalance] = useState(123456.78);
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
@@ -715,6 +717,10 @@ export default function Home({ lang }) {
         <footer className="bg-white border-t border-gray-200 px-6 py-4 flex justify-between items-center text-xs uppercase font-bold text-gray-500 z-20 shrink-0">
           <button onClick={() => navigate(-1)} className="flex flex-col items-center gap-1 hover:text-red-700"><ArrowLeft className="w-5 h-5" />{t.nav_back}</button>
           <button className="flex flex-col items-center gap-1 text-red-700"><HomeIcon className="w-5 h-5" />{t.nav_home}</button>
+          <button type="button" onClick={() => setShowVoiceAssistant(true)} className="flex items-center gap-2 rounded-2xl bg-blue-600 px-4 py-3 text-white shadow-lg shadow-blue-500/20 hover:bg-blue-700 transition">
+            <Mic className="w-5 h-5" />
+            <span className="text-xs font-semibold uppercase">{t.help_call || 'Help Call'}</span>
+          </button>
           <button className="flex flex-col items-center gap-1 text-green-600"><ShieldCheck className="w-5 h-5" />{t.nav_secure}</button>
           <div className="flex flex-col items-center gap-1 text-gray-400">
             <span className={`text-xs px-2 rounded font-mono ${timeLeft < 60 ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-600'}`}>{formattedTime}</span>
@@ -722,6 +728,11 @@ export default function Home({ lang }) {
           </div>
           <button onClick={handleEndSession} className="flex flex-col items-center gap-1 text-red-500 hover:text-red-700"><LogOut className="w-5 h-5" />{t.nav_end}</button>
         </footer>
+
+        {/* Voice Assistant Modal */}
+        {showVoiceAssistant && (
+          <VoiceAssistant lang={lang} onClose={() => setShowVoiceAssistant(false)} />
+        )}
 
       </div>
     </div>
