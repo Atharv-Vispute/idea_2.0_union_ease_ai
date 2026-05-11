@@ -172,6 +172,22 @@ export default function Home({ lang }) {
 
   const handleEndSession = () => navigate('/'); 
 
+  // Unified tile click handler to avoid fragile inline conditionals
+  const handleTileClick = (id) => {
+    const map = {
+      'Account Summary': 'account-summary',
+      'statement': 'statement',
+      'transfer': 'transfer',
+      'block': 'block',
+      'fd': 'fd',
+      'complaint': 'complaint',
+      'Loan': 'loan',
+      'Account Modification': 'account-modify'
+    }
+    const modal = map[id] || null
+    setActiveModal(modal)
+  }
+
   // --- NEW: INACTIVITY TRACKER LOGIC ---
   useEffect(() => {
     let idleTimer;
@@ -419,6 +435,19 @@ export default function Home({ lang }) {
       setAccountProfile(d.profile || null)
       setEditName(d.profile?.name || '')
       setEditPhone(d.profile?.phone || '')
+      // update top-level dashboard fields so changes reflect immediately
+      if (d.profile) {
+        if (d.profile.name) setCustomerName(d.profile.name)
+        if (d.profile.phone) setCustomerPhone(d.profile.phone)
+        if (d.profile.account_number) {
+          setCurrentAccount(d.profile.account_number)
+          try { localStorage.setItem('current_account', d.profile.account_number) } catch(e) {}
+        }
+        if (d.profile.balance !== undefined && d.profile.balance !== null) {
+          const bal = Number(d.profile.balance)
+          if (!Number.isNaN(bal)) setBalance(bal)
+        }
+      }
     } catch (e) {
       console.error('Error loading profile', e)
       showToast('Error loading profile', 'error')
@@ -438,7 +467,30 @@ export default function Home({ lang }) {
       try { payload = text ? JSON.parse(text) : {} } catch(e) { payload = { message: text } }
       if (!res.ok) { showToast(payload.message || 'Update failed', 'error'); return }
       showToast(payload.message || 'Account updated', 'success')
+      // Optimistically update dashboard fields immediately
+      if (editName) setCustomerName(editName)
+      if (editPhone) setCustomerPhone(editPhone)
+      // Refresh local profile state
       loadAccountProfile()
+      // Also refresh the account summary so the dashboard reflects changes immediately
+      try {
+        const sres = await fetch(`${API_BASE}/api/account/summary`, { headers: { 'Authorization': `Bearer ${token}` } })
+        if (sres.ok) {
+          const sdata = await sres.json()
+          if (sdata.account) {
+            setCustomerName(sdata.account.name || '')
+            setCustomerPhone(sdata.account.phone || '')
+            if (sdata.account.balance !== undefined && sdata.account.balance !== null) {
+              const bal = Number(sdata.account.balance)
+              if (!Number.isNaN(bal)) setBalance(bal)
+            }
+            if (sdata.account.account_number) {
+              setCurrentAccount(sdata.account.account_number)
+              try { localStorage.setItem('current_account', sdata.account.account_number) } catch(e) {}
+            }
+          }
+        }
+      } catch (e) { console.error('Failed to refresh account summary after update', e) }
     } catch (err) {
       console.error('Error updating account', err)
       showToast('Error updating account', 'error')
@@ -778,44 +830,21 @@ export default function Home({ lang }) {
         {/* NEW: THE IDLE LOCK SCREEN OVERLAY         */}
         {/* ========================================= */}
         {isIdleLocked && (
-          <div className="absolute inset-0 z-[999] bg-black/80 backdrop-blur-md flex items-center justify-center transition-all animate-[fadeIn_0.3s_ease-in]">
-            <div className="bg-white p-8 rounded-3xl shadow-2xl flex flex-col items-center text-center max-w-sm w-full mx-4">
-              
-              <div className="bg-red-50 p-4 rounded-full mb-4">
+          <div className="absolute inset-0 z-[999] bg-black/80 backdrop-blur-md flex items-center justify-center">
+            <div className="bg-white p-8 rounded-3xl shadow-2xl text-center max-w-sm w-full mx-4">
+              <div className="mb-4">
                 <Lock className="w-12 h-12 text-[#d11c1c]" />
               </div>
-              
               <h2 className="text-2xl font-bold text-gray-800 mb-2">Screen Locked</h2>
-              <p className="text-gray-500 mb-8 font-medium">For your security, this session was hidden due to inactivity.</p>
+              <p className="text-gray-500 mb-8">For your security, this session was hidden due to inactivity.</p>
 
               {unlockStep === 'prompt' ? (
-                <button 
-                  onClick={() => setUnlockStep('pin')}
-                  className="w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold text-lg hover:bg-red-800 transition shadow-lg flex items-center justify-center gap-2"
-                >
-                  Tap to Unlock
-                </button>
+                <button onClick={() => setUnlockStep('pin')} className="w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold">Tap to Unlock</button>
               ) : (
-                <div className="w-full flex flex-col gap-4 animate-[slideUp_0.2s_ease-out]">
-                  <p className="text-sm font-bold text-gray-600 uppercase tracking-wider">Enter M-PIN</p>
-                  <p className="text-xs text-gray-400 -mt-3">(Last 4 digits of A/C)</p>
-                  
-                  <input 
-                    type="password" 
-                    maxLength="4"
-                    value={mpin}
-                    onChange={(e) => setMpin(e.target.value.replace(/\D/g, ''))} // Numbers only
-                    placeholder="• • • •"
-                    className="text-center text-4xl tracking-[0.5em] font-bold border-b-4 border-gray-300 focus:border-[#d11c1c] outline-none bg-transparent py-2 transition-colors w-full"
-                    autoFocus
-                  />
-                  
-                  <button 
-                    onClick={handleMpinSubmit}
-                    className="mt-4 w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold text-lg hover:bg-red-800 transition shadow-md"
-                  >
-                    Unlock Session
-                  </button>
+                <div className="w-full flex flex-col gap-4">
+                  <p className="text-sm font-bold">Enter M-PIN</p>
+                  <input type="password" maxLength="4" value={mpin} onChange={(e)=>setMpin(e.target.value.replace(/\D/g,''))} className="text-center text-4xl font-bold border-b-4 border-gray-300 bg-transparent w-full" autoFocus />
+                  <button onClick={handleMpinSubmit} className="mt-4 w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold">Unlock Session</button>
                 </div>
               )}
             </div>
