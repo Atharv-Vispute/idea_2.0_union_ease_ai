@@ -25,6 +25,9 @@ export default function Verification({ lang }) {
   // --- NEW STATES FOR ACCOUNT CREATION ---
   const [selectedAccount, setSelectedAccount] = useState(null);
   const [uploadedDocs, setUploadedDocs] = useState({});
+  const [applicant, setApplicant] = useState({ name: '', phone: '', aadhar: '' })
+  const [createdAccount, setCreatedAccount] = useState(null)
+    const [jointHolder, setJointHolder] = useState({ name: '', aadhar: '' })
 
   // --- TOAST NOTIFICATION SYSTEM ---
   const [toast, setToast] = useState({ visible: false, message: '', type: 'info' });
@@ -37,10 +40,12 @@ export default function Verification({ lang }) {
 
   // --- DYNAMIC ACCOUNT DATA ---
   const accountTypes = [
-    { id: 'savings', name: 'Savings Account', icon: <Wallet className="w-8 h-8 text-blue-600"/>, desc: 'For individuals & daily use', docs: ['Aadhaar Card', 'PAN Card', 'Recent Photograph'] },
-    { id: 'current', name: 'Current Account', icon: <Building2 className="w-8 h-8 text-purple-600"/>, desc: 'For businesses & firms', docs: ['Business Registration Proof', 'GST Certificate', 'Owner PAN Card'] },
-    { id: 'salary', name: 'Salary Account', icon: <Users className="w-8 h-8 text-green-600"/>, desc: 'For corporate employees', docs: ['Company ID / HR Letter', 'Aadhaar Card', 'PAN Card'] },
-    { id: 'student', name: 'Student Account', icon: <GraduationCap className="w-8 h-8 text-orange-600"/>, desc: 'Zero balance for students', docs: ['Valid College ID', 'Aadhaar Card', 'Age Proof'] }
+     { id: 'savings', name: 'Savings Account', icon: <Wallet className="w-8 h-8 text-blue-600"/>, desc: 'For individuals & daily use', docs: ['Aadhaar Card', 'PAN Card', 'Recent Photograph'], min_balance: 500 },
+     { id: 'current', name: 'Current Account', icon: <Building2 className="w-8 h-8 text-purple-600"/>, desc: 'For businesses & firms', docs: ['Business Registration Proof', 'GST Certificate', 'Owner PAN Card'], min_balance: 5000 },
+     { id: 'salary', name: 'Salary Account', icon: <Users className="w-8 h-8 text-green-600"/>, desc: 'For corporate employees', docs: ['Company ID / HR Letter', 'Aadhaar Card', 'PAN Card'], min_balance: 0 },
+     { id: 'student', name: 'Student Account', icon: <GraduationCap className="w-8 h-8 text-orange-600"/>, desc: 'Zero balance for students', docs: ['Valid College ID', 'Aadhaar Card', 'Age Proof'], min_balance: 0 },
+     { id: 'nri', name: 'NRI Account', icon: <Briefcase className="w-8 h-8 text-teal-600"/>, desc: 'For Non-Resident Indians', docs: ['Passport', 'Overseas Address Proof', 'PAN Card'], min_balance: 1000 },
+     { id: 'joint', name: 'Joint Account', icon: <Users className="w-8 h-8 text-indigo-600"/>, desc: 'Shared account for two holders', docs: ['Aadhaar Card (both holders)', 'PAN Card (primary)', 'Recent Photograph'], min_balance: 500 }
   ];
 
   // --- CORE LOGIC ---
@@ -193,17 +198,53 @@ export default function Verification({ lang }) {
     showToast(`${doc} verified successfully!`, "success");
   };
 
-  const handleSubmitAccountRequest = () => {
-    const requiredDocs = selectedAccount.docs;
+  const handleSubmitAccountRequest = async () => {
+    if (!selectedAccount) return
+    const requiredDocs = selectedAccount.docs || [];
     const allUploaded = requiredDocs.every(doc => uploadedDocs[doc]);
-    
+
     if (!allUploaded) {
       showToast("Please upload all required documents to proceed.", "error");
       return;
     }
 
-    showToast("Request Submitted! Our team will contact you shortly.", "success");
-    setTimeout(() => navigate('/'), 3500);
+    // validate applicant fields
+    if (!applicant.name || applicant.name.trim().length < 3) { showToast('Please enter applicant full name', 'error'); return }
+    if (!/^[0-9]{10}$/.test(applicant.phone || '')) { showToast('Please enter a valid 10-digit mobile number', 'error'); return }
+    if (!applicant.aadhar || applicant.aadhar.trim().length < 6) { showToast('Please enter Aadhar / ID number', 'error'); return }
+
+    // Prepare payload for backend create
+    const payload = {
+      name: applicant.name.trim(),
+      phone: applicant.phone.trim(),
+      email: null,
+      aadhar_number: applicant.aadhar.trim(),
+      account_type: selectedAccount.id,
+      joint_holder_name: selectedAccount.id === 'joint' ? (jointHolder.name.trim() || null) : null,
+      joint_holder_aadhar: selectedAccount.id === 'joint' ? (jointHolder.aadhar.trim() || null) : null
+    }
+
+    // Call backend
+    try {
+      setLoading(true)
+      const res = await fetch(`${API_BASE}/api/customer/create`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        showToast(data.message || 'Account creation failed', 'error')
+        return
+      }
+
+      // show created account details
+      setCreatedAccount({ account_number: data.account_number, minimum_balance: data.minimum_balance, account_type: data.account_type, name: data.name })
+      showToast('Account created successfully', 'success')
+    } catch (err) {
+      console.error('Account creation error', err)
+      showToast('Server error during account creation', 'error')
+    } finally {
+      setLoading(false)
+    }
   };
 
   // --- VISUAL RENDERING LOGIC ---
@@ -413,6 +454,7 @@ export default function Verification({ lang }) {
                     <div>
                       <h4 className="font-bold text-gray-800 text-lg">{acc.name}</h4>
                       <p className="text-sm text-gray-500">{acc.desc}</p>
+                      <p className="text-xs text-yellow-700 font-semibold mt-2">Min initial balance: ₹{acc.min_balance}</p>
                     </div>
                   </button>
                 ))}
@@ -421,34 +463,86 @@ export default function Verification({ lang }) {
 
             {status === 'document_upload' && selectedAccount && (
               <div className="flex flex-col gap-3">
-                {selectedAccount.docs.map((doc, idx) => (
+                  <div className="grid grid-cols-1 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2">
+                    <div>
+                      <label className="block text-sm font-bold mb-1">Applicant Name</label>
+                      <input value={applicant.name} onChange={(e) => setApplicant(prev => ({ ...prev, name: e.target.value }))} className="w-full border rounded px-3 py-2" />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-bold mb-1">Mobile (for OTP)</label>
+                      <input value={applicant.phone} onChange={(e) => setApplicant(prev => ({ ...prev, phone: e.target.value.replace(/\D/g,'').slice(0,10) }))} className="w-full border rounded px-3 py-2" placeholder="10-digit mobile" />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-bold mb-1">Aadhar / ID</label>
+                      <input value={applicant.aadhar} onChange={(e) => setApplicant(prev => ({ ...prev, aadhar: e.target.value }))} className="w-full border rounded px-3 py-2" />
+                    </div>
+                  </div>
+                  {/* Show joint-holder inputs when joint account selected */}
+                  {selectedAccount.id === 'joint' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2">
+                      <div>
+                        <label className="block text-sm font-bold mb-1">Joint Holder Name</label>
+                        <input value={jointHolder.name} onChange={(e) => setJointHolder(prev => ({ ...prev, name: e.target.value }))} className="w-full border rounded px-3 py-2" />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-bold mb-1">Joint Holder Aadhar / ID</label>
+                        <input value={jointHolder.aadhar} onChange={(e) => setJointHolder(prev => ({ ...prev, aadhar: e.target.value }))} className="w-full border rounded px-3 py-2" />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Show minimum balance prominently */}
+                  <div className="p-3 bg-yellow-50 border border-yellow-100 rounded-lg text-sm text-yellow-800 font-bold">
+                    Minimum initial balance required for this account: ₹{selectedAccount.min_balance}
+                  </div>
+                  {selectedAccount.docs.map((doc, idx) => (
                   <div key={idx} className="flex items-center justify-between p-4 bg-white border-2 border-gray-100 rounded-xl">
-                    <span className="font-bold text-gray-700">{doc}</span>
-                    {uploadedDocs[doc] ? (
-                      <span className="flex items-center gap-2 text-green-600 font-bold bg-green-50 px-3 py-1.5 rounded-lg">
-                        <CheckCircle2 className="w-5 h-5" /> Verified
-                      </span>
-                    ) : (
-                      <button 
-                        onClick={() => handleMockUpload(doc)}
-                        className="flex items-center gap-2 text-indigo-600 font-bold bg-indigo-50 px-4 py-2 rounded-lg hover:bg-indigo-100 transition-colors"
-                      >
-                        <Upload className="w-4 h-4" /> Upload
-                      </button>
-                    )}
+                      <span className="font-bold text-gray-700">{doc}</span>
+                      {uploadedDocs[doc] ? (
+                        <span className="flex items-center gap-2 text-green-600 font-bold bg-green-50 px-3 py-1.5 rounded-lg">
+                          <CheckCircle2 className="w-5 h-5" /> Verified
+                        </span>
+                      ) : (
+                        <button 
+                          onClick={() => handleMockUpload(doc)}
+                          className="flex items-center gap-2 text-indigo-600 font-bold bg-indigo-50 px-4 py-2 rounded-lg hover:bg-indigo-100 transition-colors"
+                        >
+                          <Upload className="w-4 h-4" /> Upload
+                        </button>
+                      )}
                   </div>
                 ))}
-                
-                <button 
-                  onClick={handleSubmitAccountRequest}
-                  className={`mt-6 w-full py-4 rounded-xl font-bold text-lg shadow-md transition-colors ${
-                    selectedAccount.docs.every(doc => uploadedDocs[doc]) 
-                      ? 'bg-green-600 hover:bg-green-700 text-white' 
-                      : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                  }`}
-                >
-                  Submit Account Request
-                </button>
+                  <div className="flex justify-end mt-2">
+                    <button onClick={() => { const newDocs = {}; selectedAccount.docs.forEach(d => newDocs[d]=true); setUploadedDocs(prev => ({...prev, ...newDocs})); showToast('All documents mock-verified', 'success') }} className="text-sm text-indigo-600 underline">Mock verify all</button>
+                  </div>
+                  </div>
+
+                  {createdAccount ? (
+                    <div className="p-4 bg-green-50 rounded-lg border border-green-100 mt-4">
+                      <h4 className="font-bold text-lg">Account Created</h4>
+                      <p className="mt-2">Account Number: <span className="font-mono">{createdAccount.account_number}</span></p>
+                      <p>Account Type: {createdAccount.account_type}</p>
+                      <p>Holder: {createdAccount.name}</p>
+                      <p>Minimum Balance: ₹{createdAccount.minimum_balance}</p>
+                      <div className="mt-4 flex gap-3">
+                        <button onClick={() => { try { localStorage.setItem('current_account', createdAccount.account_number) } catch(e){}; setAccountNumber(createdAccount.account_number); setStatus('account_entry') }} className="bg-gray-800 text-white px-4 py-2 rounded">Proceed to OTP</button>
+                        <button onClick={() => navigate('/home')} className="bg-green-600 text-white px-4 py-2 rounded">Go to Dashboard</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button 
+                      onClick={handleSubmitAccountRequest}
+                      className={`mt-6 w-full py-4 rounded-xl font-bold text-lg shadow-md transition-colors ${
+                        (selectedAccount.docs.every(doc => uploadedDocs[doc]) && applicant.name && /^[0-9]{10}$/.test(applicant.phone) && applicant.aadhar && (selectedAccount.id !== 'joint' || (jointHolder.name && jointHolder.aadhar))) 
+                          ? 'bg-green-600 hover:bg-green-700 text-white' 
+                          : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                      }`}
+                      disabled={!(selectedAccount.docs.every(doc => uploadedDocs[doc]) && applicant.name && /^[0-9]{10}$/.test(applicant.phone) && applicant.aadhar && (selectedAccount.id !== 'joint' || (jointHolder.name && jointHolder.aadhar)))}
+                    >
+                      Submit Account Request
+                    </button>
+                  )}
               </div>
             )}
             

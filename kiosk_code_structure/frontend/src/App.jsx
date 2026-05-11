@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import LanguageSelector from './LanguageSelector';
 import Home from './Home';
 import Verification from './Verification';
+import CreateAccount from './CreateAccount';
 
 function App() {
   // Global state to track language across all routes (default: English)
@@ -26,6 +27,10 @@ function App() {
         path="/verify"
         element={<Verification lang={lang } /> }
         />
+      <Route
+        path="/create-account"
+        element={<CreateAccount />}
+      />
       </Routes>
     </Router>
   );

@@ -58,16 +58,16 @@ export const applyLoan = async (req, res) => {
       })
     }
 
-    // Check if customer already has active loan of same type
+    // Prevent duplicate applications: disallow if there's any pending or active loan of same type
     const existing = await pool.query(
       `SELECT * FROM loans WHERE account_number = $1 
-       AND loan_type = $2 AND status = 'active'`,
+       AND loan_type = $2 AND status IN ('pending','active')`,
       [account_number, loan_type]
     )
 
     if (existing.rows.length > 0) {
       return res.status(400).json({
-        message: `You already have an active ${loan_type} loan`
+        message: `You already have an existing ${loan_type} loan application or an active loan of this type`
       })
     }
 
