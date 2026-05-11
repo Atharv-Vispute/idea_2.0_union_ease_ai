@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>UnionEase Voice Bot</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --navy: #0a1628;
+      --red: #c0392b;
+      --blue: #1a6eb5;
+      --light-blue: #e8f4fd;
+      --white: #ffffff;
+      --gray: #8a9bb0;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: #0d0d0d;
+      color: var(--white);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 32px;
+      transition: background 0.4s;
+    }
+
+    body[data-state="listening"] { background: #0a1e38; }
+    body[data-state="speaking"]  { background: #0f1a10; }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      background: var(--red);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .logo-text {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.5px;
+    }
+
+    .logo-text span { color: var(--red); }
+
+    /* Waveform */
+    .waveform {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 48px;
+    }
+
+    .waveform .bar {
+      width: 4px;
+      height: 8px;
+      background: var(--blue);
+      border-radius: 4px;
+      transition: height 0.1s;
+    }
+
+    .waveform.active .bar {
+      animation: wave 0.8s ease-in-out infinite;
+    }
+
+    .waveform.active .bar:nth-child(1) { animation-delay: 0.0s; }
+    .waveform.active .bar:nth-child(2) { animation-delay: 0.1s; }
+    .waveform.active .bar:nth-child(3) { animation-delay: 0.2s; }
+    .waveform.active .bar:nth-child(4) { animation-delay: 0.3s; }
+    .waveform.active .bar:nth-child(5) { animation-delay: 0.2s; }
+    .waveform.active .bar:nth-child(6) { animation-delay: 0.1s; }
+    .waveform.active .bar:nth-child(7) { animation-delay: 0.0s; }
+
+    @keyframes wave {
+      0%, 100% { height: 8px; }
+      50% { height: 40px; }
+    }
+
+    /* Mic Button */
+    .mic-container {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mic-ring {
+      position: absolute;
+      width: 120px;
+      height: 120px;
+      border: 2px solid rgba(26, 110, 181, 0.3);
+      border-radius: 50%;
+      animation: none;
+    }
+
+    #micBtn.active ~ .mic-ring,
+    #micBtn.active + .mic-ring {
+      animation: pulse-ring 1.5s ease-out infinite;
+    }
+
+    @keyframes pulse-ring {
+      0%   { transform: scale(1); opacity: 0.6; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+
+    #micBtn {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      border: none;
+      background: var(--blue);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s, transform 0.1s;
+      box-shadow: 0 8px 32px rgba(26, 110, 181, 0.4);
+      position: relative;
+      z-index: 1;
+    }
+
+    #micBtn:hover { transform: scale(1.05); }
+    #micBtn.active { background: var(--red); box-shadow: 0 8px 32px rgba(192, 57, 43, 0.4); }
+
+    #micBtn svg { width: 32px; height: 32px; fill: white; }
+
+    /* Status */
+    #statusText {
+      font-size: 15px;
+      color: var(--gray);
+      letter-spacing: 0.3px;
+      min-height: 24px;
+      font-family: 'DM Mono', monospace;
+    }
+
+    /* Transcript / Response */
+    .conversation {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 0 24px;
+    }
+
+    .bubble {
+      padding: 14px 18px;
+      border-radius: 14px;
+      font-size: 15px;
+      line-height: 1.5;
+      min-height: 20px;
+      transition: opacity 0.3s;
+    }
+
+    #transcriptBox {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--gray);
+      border-radius: 14px 14px 4px 14px;
+    }
+
+    #responseBox {
+      background: var(--blue);
+      color: white;
+      border-radius: 14px 14px 14px 4px;
+      display: none;
+    }
+
+    #responseBox:not(:empty) { display: block; }
+
+    .hint {
+      font-size: 12px;
+      color: rgba(138, 155, 176, 0.5);
+      text-align: center;
+      font-family: 'DM Mono', monospace;
+    }
+  </style>
+</head>
+<body data-state="ready">
+
+  <div class="logo">
+    <div class="logo-icon">🏦</div>
+    <div class="logo-text">Union<span>Ease</span> AI</div>
+  </div>
+
+  <select id="langSelector" style="padding: 8px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.05); color: white; font-size: 14px; cursor: pointer;">
+    <option value="en">English</option>
+    <option value="hi">हिंदी</option>
+  </select>
+
+  <div id="waveform" class="waveform">
+    <div class="bar"></div>
+    <div class="bar"></div>
+    <div class="bar"></div>
+    <div class="bar"></div>
+    <div class="bar"></div>
+    <div class="bar"></div>
+    <div class="bar"></div>
+  </div>
+
+  <div class="mic-container">
+    <button id="micBtn" title="Click to speak">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 1a4 4 0 0 1 4 4v6a4 4 0 0 1-8 0V5a4 4 0 0 1 4-4zm-1 18.93V22h2v-2.07A8 8 0 0 0 20 12h-2a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.93z"/>
+      </svg>
+    </button>
+    <div class="mic-ring"></div>
+  </div>
+
+  <p id="statusText">Tap the mic and speak</p>
+
+  <div class="conversation">
+    <div id="transcriptBox" class="bubble"></div>
+    <div id="responseBox" class="bubble"></div>
+  </div>
+
+  <p class="hint">Free demo: browser speech recognition + built-in voice synthesis. No paid API keys needed.</p>
+
+  <script src="app.js"></script>
+</body>
+</html>

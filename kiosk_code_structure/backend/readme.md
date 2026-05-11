@@ -39,3 +39,4 @@ psql -U postgres -d unionease -f path/to/db.sql
 
 ## Step 6 — Run the Backend
 npm run dev
+
