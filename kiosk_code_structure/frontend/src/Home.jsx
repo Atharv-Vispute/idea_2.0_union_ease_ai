@@ -938,15 +938,7 @@ export default function Home({ lang }) {
               ].map((item, idx) => (
                 <button 
                   key={idx} 
-                  onClick={() => {
-                      if(item.id === 'Account Summary') setActiveModal('account-summary');
-                    if(item.id === 'statement') setActiveModal('statement');
-                    if(item.id === 'transfer') setActiveModal('transfer');
-                    if(item.id === 'block') setActiveModal('block'); 
-                    if(item.id === 'fd') setActiveModal('fd'); 
-                    if(item.id === 'complaint') setActiveModal('complaint'); 
-                    if(item.id === 'Loan') setActiveModal('loan'); 
-                  }}
+                  onClick={() => handleTileClick(item.id)}
                   className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 flex flex-col items-center justify-center gap-3 hover:shadow-md hover:border-red-200 transition-all"
                 >
                   <span className="text-3xl">{item.icon}</span>
