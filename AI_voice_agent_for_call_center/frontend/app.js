@@ -1,5 +1,6 @@
 const GREETING = "Hello! Welcome to Union Bank. I'm UnionEase AI, your voice assistant. How can I help you today?";
 const GREETING_HI = "नमस्ते! यूनियन बैंक में आपका स्वागत है। मैं UnionEase एआई, आपका वॉइस असिस्टेंट हूँ। मैं आपकी कैसे मदद कर सकता हूँ?";
+const BACKEND_API_URL = "http://127.0.0.1:8000/api/voice/query";
 
 let recognition = null;
 let isListening = false;
@@ -110,63 +111,37 @@ function speakText(text) {
   speechSynthesis.speak(utterance);
 }
 
-function getAssistantReply(text) {
-  const normalized = text.toLowerCase();
+async function queryAssistant(query) {
+  try {
+    const response = await fetch(BACKEND_API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ query }),
+    });
 
-  // English responses
-  if (currentLanguage === "en") {
-    if (normalized.includes("balance") || normalized.includes("bal")) {
-      return "Your current available balance is ₹24,850. Would you like to hear your recent transaction summary?";
+    if (!response.ok) {
+      throw new Error(`Backend returned ${response.status}`);
     }
-    if (normalized.includes("transfer") || normalized.includes("send money") || normalized.includes("fund")) {
-      return "I can help with fund transfers. Please tell me the beneficiary name and amount, and you can complete it through the bank app.";
-    }
-    if (normalized.includes("loan")) {
-      return "Your home loan rate is 7.5 percent per annum. If you need EMI details, I can help with that too.";
-    }
-    if (normalized.includes("fixed deposit") || normalized.includes("fd")) {
-      return "Fixed deposit rates start at 6.8 percent. The tenured plans are available for 1 year, 2 years, and 5 years.";
-    }
-    if (normalized.includes("branch") || normalized.includes("atm") || normalized.includes("near me")) {
-      return "The nearest Union Bank branch is 1.2 kilometers away at MG Road. There is also an ATM nearby open 24/7.";
-    }
-    if (normalized.includes("thanks") || normalized.includes("thank you")) {
-      return "You are welcome! If you need anything else, just ask.";
-    }
-    return "I'm sorry, I don't have that information in this demo version. Please use the bank app or visit a branch for more details.";
+
+    const data = await response.json();
+    return data.response || (currentLanguage === "hi"
+      ? "मुझे खेद है, उत्तर उपलब्ध नहीं है। कृपया पुनः प्रयास करें।"
+      : "Sorry, no response is available. Please try again.");
+  } catch (error) {
+    console.error("Assistant query error:", error);
+    return currentLanguage === "hi"
+      ? "मुझे खेद है, बैकएंड से उत्तर प्राप्त करने में समस्या हो रही है। कृपया बाद में पुनः प्रयास करें।"
+      : "Sorry, I could not reach the backend. Please try again later.";
   }
-
-  // Hindi responses
-  if (currentLanguage === "hi") {
-    if (normalized.includes("balance") || normalized.includes("bal")) {
-      return "आपका वर्तमान उपलब्ध शेष राशि ₹24,850 है। क्या आप अपना हाल का लेनदेन सारांश सुनना चाहते हैं?";
-    }
-    if (normalized.includes("transfer") || normalized.includes("send") || normalized.includes("fund")) {
-      return "मैं धन हस्तांतरण में मदद कर सकता हूँ। कृपया लाभार्थी का नाम और राशि बताएं, और आप इसे बैंक ऐप के माध्यम से पूरा कर सकते हैं।";
-    }
-    if (normalized.includes("loan") || normalized.includes("ऋण")) {
-      return "आपकी होम लोन की दर वार्षिक 7.5 प्रतिशत है। यदि आपको ईएमआई विवरण की आवश्यकता है, मैं इसमें भी मदद कर सकता हूँ।";
-    }
-    if (normalized.includes("fixed deposit") || normalized.includes("fd")) {
-      return "सावधि जमा की दरें 6.8 प्रतिशत से शुरू होती हैं। अवधि योजनाएं 1 वर्ष, 2 वर्ष और 5 वर्ष के लिए उपलब्ध हैं।";
-    }
-    if (normalized.includes("branch") || normalized.includes("atm") || normalized.includes("near")) {
-      return "निकटतम यूनियन बैंक शाखा एमजी रोड पर 1.2 किलोमीटर दूर है। पास में एक एटीएम भी है जो 24/7 खुला है।";
-    }
-    if (normalized.includes("thanks") || normalized.includes("धन्यवाद")) {
-      return "आपका स्वागत है! यदि आपको कुछ और चाहिए, तो बस पूछें।";
-    }
-    return "मुझे खेद है, इस डेमो संस्करण में मेरे पास वह जानकारी नहीं है। कृपया बैंक ऐप का उपयोग करें या शाखा पर जाएं।";
-  }
-
-  return "Information not available.";
 }
 
-function handleUserQuery(query) {
+async function handleUserQuery(query) {
   const youLabel = currentLanguage === "hi" ? "आप:" : "You:";
   transcriptBox.textContent = `${youLabel} ${query}`;
   stopListening();
-  const reply = getAssistantReply(query);
+  const reply = await queryAssistant(query);
   speakText(reply);
 }
 

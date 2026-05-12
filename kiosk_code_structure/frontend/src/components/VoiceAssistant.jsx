@@ -58,7 +58,31 @@ export default function VoiceAssistant({ lang, onClose }) {
   const [transferPayload, setTransferPayload] = useState({ toAccount: '', amount: null });
 
   const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+  const VOICE_API_URL = import.meta.env.VITE_VOICE_API_URL || 'http://127.0.0.1:8000/api/voice/query';
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+
+  const queryVoiceAssistant = async (query) => {
+    try {
+      const res = await fetch(VOICE_API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        const message = data.detail || data.message || `Voice API error ${res.status}`;
+        return { success: false, message };
+      }
+
+      return { success: true, response: data.response || t.fetchError };
+    } catch (err) {
+      console.error('Voice assistant backend error:', err);
+      return { success: false, message: t.fetchError };
+    }
+  };
 
   useEffect(() => {
     setCurrentLang(lang);
@@ -274,6 +298,20 @@ export default function VoiceAssistant({ lang, onClose }) {
       speakText(t.loginRequired);
       return;
     }
+
+    // First try backend voice assistant for real AI support
+    const aiReply = await queryVoiceAssistant(query);
+    if (aiReply.success) {
+      setResponse(aiReply.response);
+      speakText(aiReply.response);
+      return;
+    }
+
+    // If backend is reachable but failed, show the actual problem.
+    const errorText = aiReply.message || t.fetchError;
+    console.error('AI backend response error:', errorText);
+    speakText(errorText);
+    return;
 
     const intent = parseIntent(query);
     if (!intent) {
