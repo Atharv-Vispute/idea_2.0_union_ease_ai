@@ -244,16 +244,4 @@ Provide:
         logger.exception("Failed to generate conversation summary")
         return f"Unable to generate a summary at this time. Error: {str(exc)}"
 
-            lambda: client.chat.completions.create(
-                model=GROQ_MODEL,
-                messages=[{"role": "user", "content": summary_prompt}],
-                stream=False,
-                max_tokens=300,
-                temperature=0.3,
-            ),
-        )
-        return response.choices[0].message.content.strip()
-
-    except Exception as exc:
-        logger.exception("Groq summary generation error")
-        return "Unable to generate a summary at this time. Please review the call transcript manually."
+            
