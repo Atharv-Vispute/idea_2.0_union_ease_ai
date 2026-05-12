@@ -44,3 +44,25 @@ export const adminLogin = async (req, res) => {
     res.status(500).json({ message: 'Server error' })
   }
 }
+
+// Admin: fetch all loans
+export const getAllLoans = async (req, res) => {
+  try {
+    const loans = await pool.query('SELECT * FROM loans ORDER BY created_at DESC')
+    res.json({ loans: loans.rows })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ message: 'Server error' })
+  }
+}
+
+// Admin: fetch all complaints
+export const getAllComplaints = async (req, res) => {
+  try {
+    const complaints = await pool.query('SELECT * FROM complaints ORDER BY created_at DESC')
+    res.json({ complaints: complaints.rows })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ message: 'Server error' })
+  }
+}

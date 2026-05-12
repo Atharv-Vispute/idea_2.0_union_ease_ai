@@ -4,6 +4,7 @@ import LanguageSelector from './LanguageSelector';
 import Home from './Home';
 import Verification from './Verification';
 import CreateAccount from './CreateAccount';
+import Adminpanal from './Adminpanal';
 
 function App() {
   // Global state to track language across all routes (default: English)
@@ -22,6 +23,10 @@ function App() {
         <Route 
           path="/home" 
           element={<Home lang={lang} />} 
+        />
+        <Route
+          path="/adminpanal"
+          element={<Adminpanal />}
         />
         <Route
         path="/verify"

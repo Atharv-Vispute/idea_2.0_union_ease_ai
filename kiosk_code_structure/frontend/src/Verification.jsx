@@ -64,6 +64,21 @@ export default function Verification({ lang }) {
   const inactivityRef = useRef(null);
   const [demoOtp, setDemoOtp] = useState(null);
   const [showOtpModal, setShowOtpModal] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false)
+  const [adminUser, setAdminUser] = useState('')
+  const [adminPass, setAdminPass] = useState('')
+  const [adminLoading, setAdminLoading] = useState(false)
+  const adminUserRef = useRef(null)
+
+  // autofocus and ESC-to-close for admin modal
+  useEffect(() => {
+    if (showAdminModal) {
+      setTimeout(() => adminUserRef.current?.focus(), 50)
+      const onKey = (e) => { if (e.key === 'Escape') setShowAdminModal(false) }
+      window.addEventListener('keydown', onKey)
+      return () => window.removeEventListener('keydown', onKey)
+    }
+  }, [showAdminModal])
 
   const handleSendOTP = async () => {
     if (accountNumber.trim().length < 6) {
@@ -136,6 +151,28 @@ export default function Verification({ lang }) {
       setLoading(false)
     }
   };
+
+  const handleAdminLogin = async () => {
+    if (!adminUser || !adminPass) { showToast('Enter admin credentials', 'error'); return }
+    setAdminLoading(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/admin/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: adminUser, password: adminPass })
+      })
+      const d = await res.json()
+      if (!res.ok) throw new Error(d.message || 'Admin login failed')
+      // store admin token and navigate
+      if (d.token) localStorage.setItem('admin_token', d.token)
+      showToast(d.message || 'Admin login successful', 'success')
+      setShowAdminModal(false)
+      setAdminUser('')
+      setAdminPass('')
+      setTimeout(() => navigate('/adminpanal'), 300)
+    } catch (e) {
+      console.error(e)
+      showToast(e.message || 'Admin login error', 'error')
+    } finally { setAdminLoading(false) }
+  }
 
   // --- Inactivity / Auto-lock logic ---
   const clearInactivityTimer = () => {
@@ -313,6 +350,11 @@ export default function Verification({ lang }) {
           <div className="bg-white/20 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-2 border border-white/30">
             <div className="w-2 h-2 bg-white rounded-full animate-pulse" /> LIVE DEMO
           </div>
+          <div className="flex items-center gap-3">
+            <button onClick={() => setShowAdminModal(true)} className="ml-4 bg-white/90 text-sm text-gray-700 px-3 py-1 rounded-lg flex items-center gap-2 border border-gray-200 hover:shadow">
+              <UserCircle2 className="w-4 h-4" /> Admin
+            </button>
+          </div>
         </header>
 
         {/* LOCK OVERLAY */}
@@ -431,14 +473,21 @@ export default function Verification({ lang }) {
               </div>
             )}
 
-            {status === 'otp_entry' && (
+            {status === 'otp_entry' ? (
               <div className="flex flex-col gap-4">
-                <input type="text" maxLength="6" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} placeholder="• • • • • •" className="text-center text-3xl tracking-[1em] font-bold border-b-4 border-gray-300 focus:border-red-700 outline-none bg-transparent py-2 transition-colors"/>
+                <input
+                  type="text"
+                  maxLength="6"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                  placeholder="• • • • • •"
+                  className="text-center text-3xl tracking-[1em] font-bold border-b-4 border-gray-300 focus:border-red-700 outline-none bg-transparent py-2 transition-colors"
+                />
                 <button onClick={handleOTPVerification} className="bg-red-700 text-white px-10 py-3 rounded-full font-bold text-lg shadow-md hover:bg-red-800 transition">
                   Submit OTP
                 </button>
               </div>
-            )}
+            ) : null}
 
             {status === 'account_types' && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -548,6 +597,25 @@ export default function Verification({ lang }) {
             
           </div>
         </main>
+
+        {/* ADMIN LOGIN MODAL (persistent) */}
+        {showAdminModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div className="bg-white p-6 rounded-2xl w-full max-w-md shadow-2xl border">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-bold text-lg">Admin Login</h3>
+                <button onClick={() => setShowAdminModal(false)} className="text-gray-400 hover:text-gray-700">✕</button>
+              </div>
+              <p className="text-sm text-gray-600 mb-3">Enter admin credentials to access the admin panel.</p>
+              <input ref={adminUserRef} value={adminUser} onChange={e=>setAdminUser(e.target.value)} placeholder="Username" className="w-full border px-3 py-2 rounded mb-2" />
+              <input value={adminPass} onChange={e=>setAdminPass(e.target.value)} placeholder="Password" type="password" className="w-full border px-3 py-2 rounded mb-4" />
+              <div className="flex gap-3">
+                <button onClick={handleAdminLogin} className="flex-1 bg-red-600 text-white px-4 py-2 rounded font-bold">{adminLoading ? 'Signing in...' : 'Sign in'}</button>
+                <button onClick={() => setShowAdminModal(false)} className="flex-1 bg-gray-100 border rounded">Cancel</button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* FOOTER */}
         <footer className="p-4 border-t border-gray-200 bg-white z-10 shrink-0">
