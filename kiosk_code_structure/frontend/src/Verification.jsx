@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Webcam from 'react-webcam';
+import { speak } from './ai/speak';
 import { 
   Landmark, ArrowLeft, Loader2, UserCircle2, CheckCircle2, 
   XCircle, Smartphone, Phone, AlertCircle, Briefcase, 
@@ -11,6 +12,13 @@ import translations from './translation.json';
 export default function Verification({ lang }) {
   const navigate = useNavigate();
   const t = translations[lang] || translations['en']; 
+
+  useEffect(() => {
+    if (t.verify_face) {
+      speak(t.verify_face, lang);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
 
   // API base (vite env or fallback)
   const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
@@ -52,8 +60,15 @@ export default function Verification({ lang }) {
   const handleStartScan = () => {
     setStatus('scanning');
     setTimeout(() => {
-      if (FORCE_SUCCESS) setStatus('success');
-      else setStatus('failed');
+      if (FORCE_SUCCESS) {
+        setStatus('success');
+        setTimeout(() => navigate('/home'), 1000);
+      } else {
+        setStatus('failed');
+        if (t.verification_failed_options) {
+          speak(t.verification_failed_options, lang);
+        }
+      }
     }, 3000); 
   };
 
@@ -83,6 +98,9 @@ export default function Verification({ lang }) {
   const handleSendOTP = async () => {
     if (accountNumber.trim().length < 6) {
       showToast('Please enter a valid Account Number.', 'error')
+      if (t.invalid_account_number) {
+        speak(t.invalid_account_number, lang);
+      }
       return
     }
 
@@ -109,13 +127,25 @@ export default function Verification({ lang }) {
 
       setStatus('otp_entry')
       showToast(data.message || 'OTP sent to the registered mobile number.', 'success')
+      if (t.otp_sent) {
+        speak(t.otp_sent, lang);
+      }
     } catch (err) {
       console.error(err)
       showToast(err.message || 'Server error while sending OTP', 'error')
+      if (t.invalid_account_number) {
+        speak(t.invalid_account_number, lang);
+      }
     } finally {
       setLoading(false)
     }
   }
+
+  useEffect(() => {
+    if (status === 'account_entry' && t.enter_account_number) {
+      speak(t.enter_account_number, lang)
+    }
+  }, [status, lang, t])
 
   const handleOTPVerification = async () => {
     if (otp.trim().length < 4) {
@@ -143,10 +173,19 @@ export default function Verification({ lang }) {
       // remember current account (used for unlock) and mark success
       try { localStorage.setItem('current_account', accountNumber) } catch (e) { /* ignore */ }
       setStatus('success')
-      setTimeout(() => navigate('/home'), 1000)
+      if (t.verification_successful) {
+        speak(t.verification_successful, lang, () => {
+          setTimeout(() => navigate('/home'), 1000);
+        });
+      } else {
+        setTimeout(() => navigate('/home'), 1000);
+      }
     } catch (err) {
       console.error(err)
       showToast(err.message || 'Invalid OTP', 'error')
+      if (t.invalid_otp) {
+        speak(t.invalid_otp, lang);
+      }
     } finally {
       setLoading(false)
     }

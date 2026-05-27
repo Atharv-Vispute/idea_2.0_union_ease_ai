@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import translations from './translation.json';
 import VoiceAssistant from './components/VoiceAssistant';
+import { speak } from './ai/speak';
 
 export default function Home({ lang }) {
   const navigate = useNavigate();
@@ -172,7 +173,15 @@ export default function Home({ lang }) {
     URL.revokeObjectURL(url)
   }
 
-  const handleEndSession = () => navigate('/'); 
+  const handleEndSession = () => navigate('/');
+
+  const handleLogoutFromLock = () => {
+    try { localStorage.removeItem('token'); } catch (e) {}
+    try { localStorage.removeItem('current_account'); } catch (e) {}
+    setIsIdleLocked(false);
+    setUnlockStep('prompt');
+    navigate('/');
+  };
 
   // Unified tile click handler to avoid fragile inline conditionals
   const handleTileClick = (id) => {
@@ -202,6 +211,9 @@ export default function Home({ lang }) {
         idleTimer = setTimeout(() => {
           setIsIdleLocked(true);
           setUnlockStep('prompt'); // Reset to the "Tap to unlock" screen
+          if (t.session_locked) {
+            speak(t.session_locked, lang);
+          }
         }, 20000); 
       }
     };
@@ -302,6 +314,9 @@ export default function Home({ lang }) {
       setMpin('');
       setUnlockStep('prompt');
       showToast("Session Unlocked Successfully", "success");
+      if (t.session_unlocked) {
+        speak(t.session_unlocked, lang);
+      }
     } else {
       showToast(`Incorrect M-PIN. Try ${last4} for this demo.`, "error");
       setMpin('');
@@ -841,12 +856,16 @@ export default function Home({ lang }) {
               <p className="text-gray-500 mb-8">For your security, this session was hidden due to inactivity.</p>
 
               {unlockStep === 'prompt' ? (
-                <button onClick={() => setUnlockStep('pin')} className="w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold">Tap to Unlock</button>
+                <div className="flex flex-col gap-4">
+                  <button onClick={() => setUnlockStep('pin')} className="w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold">Tap to Unlock</button>
+                  <button onClick={handleLogoutFromLock} className="w-full bg-gray-100 text-gray-700 py-4 rounded-xl font-bold border border-gray-300 hover:bg-gray-200 transition">Logout / Exit</button>
+                </div>
               ) : (
                 <div className="w-full flex flex-col gap-4">
                   <p className="text-sm font-bold">Enter M-PIN</p>
                   <input type="password" maxLength="4" value={mpin} onChange={(e)=>setMpin(e.target.value.replace(/\D/g,''))} className="text-center text-4xl font-bold border-b-4 border-gray-300 bg-transparent w-full" autoFocus />
                   <button onClick={handleMpinSubmit} className="mt-4 w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold">Unlock Session</button>
+                  <button onClick={handleLogoutFromLock} className="w-full bg-gray-100 text-gray-700 py-4 rounded-xl font-bold border border-gray-300 hover:bg-gray-200 transition">Logout / Exit</button>
                 </div>
               )}
             </div>

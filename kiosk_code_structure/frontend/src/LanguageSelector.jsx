@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Landmark, Volume2, Mic } from 'lucide-react';
+import { startListening } from './ai/listen';
+import { speak, speakSequentially } from './ai/speak';
 import translations from './translation.json';
 
 const languages = [
@@ -14,15 +16,87 @@ const languages = [
   { name: 'తెలుగు', key: 'te', code: 'IN' },
 ];
 
+const supportedLanguages = ['en', 'hi', 'ta'];
+const unsupportedLanguages = ['mr', 'bn', 'gu', 'pa', 'te'];
+
+const languageNames = {
+  en: ['english', 'english language'],
+  hi: ['हिंदी', 'hindi', 'hindi language'],
+  mr: ['मराठी', 'marathi', 'marathi language'],
+  ta: ['தமிழ்', 'tamil', 'tamil language'],
+  bn: ['বাংলা', 'bengali', 'bengali language'],
+  gu: ['ગુજરાતી', 'gujarati', 'gujarati language'],
+  pa: ['ਪੰਜਾਬੀ', 'punjabi', 'punjabi language'],
+  te: ['తెలుగు', 'telugu', 'telugu language'],
+};
+
 export default function LanguageSelector({ lang, setLang }) {
   const navigate = useNavigate();
+  const [listening, setListening] = useState(false);
   const t = translations[lang] || translations['en'];
 
-  // Logic to handle language click and route change
   const handleLanguageSelect = (selectedKey) => {
+    if (unsupportedLanguages.includes(selectedKey)) {
+      const fallbackLang = lang === 'hi' ? 'hi' : 'en';
+      const fallbackMessage = translations[fallbackLang]?.unsupported_language_message || translations.en.unsupported_language_message;
+      speak(fallbackMessage, fallbackLang, () => {
+        startLanguageSelectionListening();
+      });
+      return;
+    }
+
     setLang(selectedKey);
-    navigate('/verify'); // Instantly move to Dashboard
+    const announcement = translations[selectedKey]?.language_selected || translations.en.language_selected;
+    speak(announcement, selectedKey, () => {
+      navigate('/verify');
+    });
   };
+
+  const detectLanguageFromText = (text) => {
+    if (!text) return null;
+    const normalized = text.toLowerCase();
+    return Object.entries(languageNames).find(([, names]) => names.some((name) => normalized.includes(name.toLowerCase())))?.[0] || null;
+  };
+
+  const startLanguageSelectionListening = () => {
+    setListening(true);
+    startListening(
+      {
+        onStart: () => setListening(true),
+        onResult: (transcript) => {
+          setListening(false);
+          const selectedKey = detectLanguageFromText(transcript || '');
+          if (selectedKey) {
+            handleLanguageSelect(selectedKey);
+          } else {
+            speak(t.language_not_recognized || translations.en.language_not_recognized, lang);
+          }
+        },
+        onError: () => {
+          setListening(false);
+          speak(t.language_not_recognized || translations.en.language_not_recognized, lang);
+        },
+        onEnd: () => setListening(false),
+      },
+      'en',
+      { continuous: false, interimResults: false }
+    );
+  };
+
+  useEffect(() => {
+    const greetings = languages.map((language) => ({
+      text: translations[language.key]?.greeting || translations.en.greeting,
+      lang: language.key,
+    }));
+
+    const filteredGreetings = greetings.filter((g) => supportedLanguages.includes(g.lang));
+    speakSequentially(filteredGreetings)
+      .then(() => speak(translations.en.select_lang || 'Select your language', 'en'))
+      .then(() => {
+        startLanguageSelectionListening();
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#fafafa] flex flex-col items-center pt-16 px-4 relative font-sans">
@@ -42,10 +116,14 @@ export default function LanguageSelector({ lang, setLang }) {
         {t.greeting}
       </h1>
 
-      <button className="bg-[#fce8e8] text-[#d11c1c] px-6 py-2.5 rounded-full flex items-center gap-2 text-sm font-semibold mb-10 hover:bg-[#fbd5d5] transition-colors">
+      <button
+        type="button"
+        onClick={() => speak(t.greeting, lang)}
+        className="bg-[#fce8e8] text-[#d11c1c] px-6 py-2.5 rounded-full flex items-center gap-2 text-sm font-semibold mb-10 hover:bg-[#fbd5d5] transition-colors"
+      >
         <Volume2 className="w-4 h-4" />
         {t.tap_hear}
-      </button> 
+      </button>
 
       <p className="text-gray-500 text-lg font-medium mb-6 text-center">
         {t.select_lang}
@@ -67,11 +145,15 @@ export default function LanguageSelector({ lang, setLang }) {
 
       {/* Footer Mic */}
       <div className="flex flex-col items-center gap-4 mt-auto mb-12">
-        <button className="w-16 h-16 bg-[#fce8e8] text-[#d11c1c] rounded-full flex items-center justify-center hover:bg-[#d11c1c] hover:text-white transition-all shadow-sm hover:shadow-md">
+        <button
+          type="button"
+          onClick={startLanguageSelectionListening}
+          className="w-16 h-16 bg-[#fce8e8] text-[#d11c1c] rounded-full flex items-center justify-center hover:bg-[#d11c1c] hover:text-white transition-all shadow-sm hover:shadow-md"
+        >
           <Mic className="w-6 h-6" />
         </button>
         <p className="text-gray-500 text-sm font-medium">
-          {t.speak_tap}
+          {listening ? t.listening : t.speak_tap}
         </p>
       </div>
 

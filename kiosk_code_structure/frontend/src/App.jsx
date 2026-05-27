@@ -34,7 +34,7 @@ function App() {
         />
       <Route
         path="/create-account"
-        element={<CreateAccount />}
+        element={<CreateAccount lang={lang} />}
       />
       </Routes>
     </Router>
