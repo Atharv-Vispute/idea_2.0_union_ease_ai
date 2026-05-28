@@ -1,0 +1,16 @@
+{
+  "call_id": "e584f006",
+  "customer_id": "CUST_VOICE",
+  "phone_number": "unknown",
+  "language": "en",
+  "started_at": "2026-05-13T13:51:33.603972",
+  "ended_at": "2026-05-13T13:51:34.929836",
+  "duration_seconds": 1,
+  "transcripts": [],
+  "resolved_issues": [],
+  "escalation_needed": false,
+  "escalation_reason": null,
+  "attempt_count": 0,
+  "confidence_scores": [],
+  "summary": null
+}

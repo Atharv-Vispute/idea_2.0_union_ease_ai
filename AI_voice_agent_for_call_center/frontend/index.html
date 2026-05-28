@@ -7,20 +7,24 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono&display=swap" rel="stylesheet"/>
   <style>
     :root {
-      --navy: #0a1628;
-      --red: #c0392b;
-      --blue: #1a6eb5;
-      --light-blue: #e8f4fd;
-      --white: #ffffff;
-      --gray: #8a9bb0;
+      /* Union Bank theme colors */
+      --ub-blue: #003087; /* primary deep blue */
+      --ub-red:  #E31B23; /* accent red */
+      --ub-white: #ffffff;
+      --ub-light: #f4f7fb; /* very light background */
+      --ub-gray: #6b7786;
+      /* Gradients */
+      --gradient-blue-red: linear-gradient(135deg, #003087 0%, #E31B23 100%);
+      --gradient-blue-light: linear-gradient(135deg, #003087 0%, #1a4fab 100%);
+      --gradient-light-white: linear-gradient(135deg, #f4f7fb 0%, #ffffff 100%);
     }
 
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
     body {
       font-family: 'DM Sans', sans-serif;
-      background: #0d0d0d;
-      color: var(--white);
+      background: var(--ub-white);
+      color: var(--ub-blue);
       height: 100vh;
       display: flex;
       flex-direction: column;
@@ -30,8 +34,8 @@
       transition: background 0.4s;
     }
 
-    body[data-state="listening"] { background: #0a1e38; }
-    body[data-state="speaking"]  { background: #0f1a10; }
+    body[data-state="listening"] { background: var(--ub-light); }
+    body[data-state="speaking"]  { background: var(--ub-light); }
 
     .logo {
       display: flex;
@@ -42,11 +46,12 @@
     .logo-icon {
       width: 40px;
       height: 40px;
-      background: var(--red);
-      border-radius: 10px;
+      background: var(--ub-blue);
+      border-radius: 8px;
       display: flex;
       align-items: center;
       justify-content: center;
+      color: var(--ub-white);
       font-size: 18px;
     }
 
@@ -56,7 +61,7 @@
       letter-spacing: -0.5px;
     }
 
-    .logo-text span { color: var(--red); }
+    .logo-text span { color: var(--ub-red); }
 
     /* Waveform */
     .waveform {
@@ -69,7 +74,7 @@
     .waveform .bar {
       width: 4px;
       height: 8px;
-      background: var(--blue);
+      background: linear-gradient(180deg, #003087 0%, #E31B23 100%);
       border-radius: 4px;
       transition: height 0.1s;
     }
@@ -103,7 +108,7 @@
       position: absolute;
       width: 120px;
       height: 120px;
-      border: 2px solid rgba(26, 110, 181, 0.3);
+      border: 2px solid rgba(0, 48, 135, 0.12);
       border-radius: 50%;
       animation: none;
     }
@@ -123,26 +128,26 @@
       height: 88px;
       border-radius: 50%;
       border: none;
-      background: var(--blue);
+      background: var(--ub-blue);
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: background 0.2s, transform 0.1s;
-      box-shadow: 0 8px 32px rgba(26, 110, 181, 0.4);
+      transition: background 0.3s, transform 0.1s, box-shadow 0.3s;
+      box-shadow: 0 8px 24px rgba(0, 48, 135, 0.15);
       position: relative;
       z-index: 1;
     }
 
-    #micBtn:hover { transform: scale(1.05); }
-    #micBtn.active { background: var(--red); box-shadow: 0 8px 32px rgba(192, 57, 43, 0.4); }
+    #micBtn:hover { transform: scale(1.05); background: var(--gradient-blue-light); box-shadow: 0 12px 32px rgba(0, 48, 135, 0.25); }
+    #micBtn.active { background: var(--gradient-blue-red); box-shadow: 0 12px 32px rgba(227, 27, 35, 0.25); }
 
-    #micBtn svg { width: 32px; height: 32px; fill: white; }
+    #micBtn svg { width: 32px; height: 32px; fill: var(--ub-white); }
 
     /* Status */
     #statusText {
       font-size: 15px;
-      color: var(--gray);
+      color: var(--ub-gray);
       letter-spacing: 0.3px;
       min-height: 24px;
       font-family: 'DM Mono', monospace;
@@ -151,11 +156,11 @@
     /* Transcript / Response */
     .conversation {
       width: 100%;
-      max-width: 480px;
+      max-width: 640px;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      padding: 0 24px;
+      padding: 12px 24px;
     }
 
     .bubble {
@@ -168,24 +173,34 @@
     }
 
     #transcriptBox {
-      background: rgba(255,255,255,0.05);
-      border: 1px solid rgba(255,255,255,0.08);
-      color: var(--gray);
-      border-radius: 14px 14px 4px 14px;
+      background: var(--gradient-light-white);
+      border: 1px solid rgba(0, 48, 135, 0.08);
+      color: var(--ub-blue);
+      border-radius: 12px;
+      padding: 14px;
+      transition: border-color 0.3s;
+    }
+
+    #transcriptBox:focus-within {
+      border-color: rgba(0, 48, 135, 0.2);
+      box-shadow: 0 4px 16px rgba(0, 48, 135, 0.08);
     }
 
     #responseBox {
-      background: var(--blue);
-      color: white;
-      border-radius: 14px 14px 14px 4px;
+      background: var(--gradient-blue-red);
+      color: var(--ub-white);
+      border-radius: 12px;
       display: none;
+      padding: 14px;
+      box-shadow: 0 4px 16px rgba(227, 27, 35, 0.15);
+      transition: box-shadow 0.3s;
     }
 
     #responseBox:not(:empty) { display: block; }
 
     .hint {
       font-size: 12px;
-      color: rgba(138, 155, 176, 0.5);
+      color: var(--ub-gray);
       text-align: center;
       font-family: 'DM Mono', monospace;
     }
@@ -198,7 +213,7 @@
     <div class="logo-text">Union<span>Ease</span> AI</div>
   </div>
 
-  <select id="langSelector" style="padding: 8px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.05); color: white; font-size: 14px; cursor: pointer;">
+  <select id="langSelector" style="padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(0, 48, 135, 0.12); background: linear-gradient(135deg, rgba(0,48,135,0.04) 0%, rgba(227,27,35,0.02) 100%); color: var(--ub-blue); font-size: 14px; cursor: pointer; font-weight: 500; transition: all 0.3s;">
     <option value="en">English</option>
     <option value="hi">हिंदी</option>
   </select>

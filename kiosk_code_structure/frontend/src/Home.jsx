@@ -8,6 +8,7 @@ import {
 import translations from './translation.json';
 import VoiceAssistant from './components/VoiceAssistant';
 import { speak } from './ai/speak';
+import images from './images.png'
 
 export default function Home({ lang }) {
   const navigate = useNavigate();
@@ -883,13 +884,14 @@ export default function Home({ lang }) {
         {/* HEADER */}
         <header className="w-full bg-red-700 text-white px-6 py-4 flex justify-between items-center shadow-md z-20 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="bg-white p-2 rounded-full"><Landmark className="text-red-700 w-6 h-6" /></div>
+            <div className="bg-white p-2 rounded-full"><img src={images} alt="Bank Logo" className="w-12 h-12 object-cover rounded-full" />
+            </div>
             <div>
               <h2 className="font-bold text-lg m-0 leading-tight">Union Bank of India</h2>
               <p className="text-xs text-red-200 m-0">UnionTrust | AI Self-Service</p>
             </div>
           </div>
-          <div className="bg-white bg-opacity-20 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 border border-white border-opacity-30 text-white">
+          <div className="bg-white bg-opacity-20 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 border border-white border-opacity-30 text-black">
             <div className="w-3 h-3 bg-green-400 rounded-full animate-pulse shadow-sm" /> LIVE DEMO
           </div>
         </header>
@@ -908,7 +910,7 @@ export default function Home({ lang }) {
               </h1>
               <p className="text-sm text-red-200">A/C: {currentAccount ? `XXXX XXXX ${currentAccount.slice(-4)}` : 'XXXX XXXX 4521'} • {t.savings_acc}</p>
               <button onClick={handleToggleBalance} className="absolute top-1/2 transform -translate-y-1/2 right-6 bg-white bg-opacity-20 p-3 rounded-full hover:bg-opacity-40 transition-all cursor-pointer z-20">
-                {showBalance ? <EyeOff className="w-6 h-6 text-white" /> : <Eye className="w-6 h-6 text-white" />}
+                {showBalance ? <EyeOff className="w-6 h-6 text-black" /> : <Eye className="w-6 h-6 text-black" />}
               </button>
             </div>
 

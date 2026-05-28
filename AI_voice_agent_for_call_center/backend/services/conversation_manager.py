@@ -74,7 +74,16 @@ class CallConversationManager:
         }
         
         self.current_call["transcripts"].append(turn)
-        self.current_call["attempt_count"] += 1
+        # Only increment attempt count for customer turns (user utterances).
+        if role == "customer":
+            # track repeats to detect looping
+            last = self.current_call.get("last_customer")
+            if last and last == content:
+                self.current_call["repeat_count"] = self.current_call.get("repeat_count", 0) + 1
+            else:
+                self.current_call["repeat_count"] = 1
+                self.current_call["last_customer"] = content
+            self.current_call["attempt_count"] += 1
         
         if confidence is not None:
             self.current_call["confidence_scores"].append(confidence)

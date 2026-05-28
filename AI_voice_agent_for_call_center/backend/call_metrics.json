@@ -1,0 +1,10 @@
+{
+  "total_calls": 6,
+  "escalated_calls": 1,
+  "avg_call_duration": 0,
+  "avg_confidence": 0,
+  "languages": {
+    "en": 6
+  },
+  "resolution_rate": 0.8333333333333334
+}

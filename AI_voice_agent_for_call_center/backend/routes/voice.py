@@ -109,6 +109,13 @@ async def voice_websocket(websocket: WebSocket):
             return
 
         print(f"🎤 Customer said: {transcript}")
+        # Detect repeated identical transcripts to avoid clarification loops
+        repeat_count = call.get("repeat_count", 0)
+        if repeat_count >= 3:
+            print("🔁 Detected repeated customer input — escalating to human to break loop")
+            conv_manager.set_escalation_needed(True, "Repeated customer input loop")
+            await handle_escalation()
+            return
 
         conv_manager.add_turn("customer", transcript)
         await safe_send_text({"type": "transcript", "text": transcript})
@@ -147,6 +154,7 @@ async def voice_websocket(websocket: WebSocket):
     stt_task = asyncio.create_task(
         transcribe_audio_stream(audio_queue, handle_transcript)
     )
+    print("[VOICE] STT task started")
     asyncio.create_task(send_greeting())
 
     try:
@@ -154,6 +162,7 @@ async def voice_websocket(websocket: WebSocket):
             data = await websocket.receive()
 
             if "bytes" in data:
+                print("[VOICE] Received bytes frame from websocket, size:", len(data["bytes"]))
                 await audio_queue.put(data["bytes"])
             elif "text" in data:
                 msg = json.loads(data["text"])

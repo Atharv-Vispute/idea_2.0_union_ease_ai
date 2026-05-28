@@ -1,1 +1,136 @@
 @import "tailwindcss";
+
+/* Union Bank theme variables */
+:root {
+	--ub-blue: #003087;
+	--ub-red: #E31B23;
+	--ub-white: #ffffff;
+	--ub-light: #f4f7fb;
+	--ub-gray: #6b7786;
+	/* Gradients */
+	--gradient-blue-red: linear-gradient(135deg, #003087 0%, #E31B23 100%);
+	--gradient-blue-light: linear-gradient(135deg, #003087 0%, #1a4fab 100%);
+	--gradient-light-white: linear-gradient(135deg, #f4f7fb 0%, #ffffff 100%);
+	--gradient-red-accent: linear-gradient(135deg, #E31B23 0%, #c0170d 100%);
+}
+
+/* Basic element theme overrides */
+body {
+	background: var(--ub-white);
+	color: var(--ub-blue);
+	font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.btn-primary {
+	background: var(--gradient-blue-light);
+	color: var(--ub-white);
+	border-radius: 8px;
+	padding: 10px 20px;
+	font-weight: 500;
+	border: none;
+	cursor: pointer;
+	transition: all 0.3s;
+	box-shadow: 0 4px 12px rgba(0, 48, 135, 0.15);
+}
+
+.btn-primary:hover { 
+	background: var(--gradient-blue-red);
+	box-shadow: 0 6px 20px rgba(0, 48, 135, 0.25);
+	transform: translateY(-2px);
+}
+
+.btn-secondary {
+	background: var(--ub-white);
+	color: var(--ub-blue);
+	border: 2px solid var(--ub-blue);
+	border-radius: 8px;
+	padding: 8px 18px;
+	font-weight: 500;
+	cursor: pointer;
+	transition: all 0.3s;
+}
+
+.btn-secondary:hover {
+	background: var(--ub-light);
+	border-color: var(--ub-red);
+	color: var(--ub-red);
+}
+
+.btn-accent {
+	background: var(--gradient-red-accent);
+	color: var(--ub-white);
+	border-radius: 8px;
+	padding: 10px 20px;
+	font-weight: 500;
+	border: none;
+	cursor: pointer;
+	transition: all 0.3s;
+}
+
+.btn-accent:hover {
+	box-shadow: 0 6px 20px rgba(227, 27, 35, 0.25);
+	transform: translateY(-2px);
+}
+
+.accent { color: var(--ub-red); }
+
+/* Inputs with gradient focus states */
+input, select, textarea {
+	border: 1.5px solid rgba(0, 48, 135, 0.12);
+	border-radius: 8px;
+	padding: 10px 12px;
+	font-family: inherit;
+	transition: all 0.3s;
+	background: var(--ub-white);
+	color: var(--ub-blue);
+}
+
+input:focus, select:focus, textarea:focus {
+	outline: none;
+	border-color: var(--ub-blue);
+	box-shadow: 0 0 0 3px rgba(0, 48, 135, 0.1);
+}
+
+input::placeholder, textarea::placeholder {
+	color: var(--ub-gray);
+}
+
+/* Cards and containers */
+.card {
+	background: var(--gradient-light-white);
+	border: 1px solid rgba(0, 48, 135, 0.08);
+	border-radius: 12px;
+	padding: 20px;
+	transition: all 0.3s;
+}
+
+.card:hover {
+	box-shadow: 0 8px 24px rgba(0, 48, 135, 0.12);
+	border-color: rgba(0, 48, 135, 0.16);
+}
+
+/* Links */
+a {
+	color: var(--ub-blue);
+	text-decoration: none;
+	transition: color 0.3s;
+}
+
+a:hover {
+	color: var(--ub-red);
+}
+
+/* Badges */
+.badge {
+	background: var(--ub-light);
+	color: var(--ub-blue);
+	padding: 4px 12px;
+	border-radius: 16px;
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.badge-accent {
+	background: var(--ub-red);
+	color: var(--ub-white);
+}

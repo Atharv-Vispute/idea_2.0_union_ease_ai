@@ -4,6 +4,7 @@ import { Landmark, Volume2, Mic } from 'lucide-react';
 import { startListening } from './ai/listen';
 import { speak, speakSequentially } from './ai/speak';
 import translations from './translation.json';
+import images from './images.png';
 
 const languages = [
   { name: 'English', key: 'en', code: 'GB' },
@@ -109,7 +110,7 @@ export default function LanguageSelector({ lang, setLang }) {
 
       {/* Bank Logo */}
       <div className="w-24 h-24 bg-[#d11c1c] rounded-full flex items-center justify-center shadow-lg mb-8">
-        <Landmark className="text-white w-10 h-10" />
+        <img src={images} alt="Bank Logo" className="w-full h-full object-cover rounded-full" />
       </div>
 
       <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 mb-6 text-center tracking-tight">

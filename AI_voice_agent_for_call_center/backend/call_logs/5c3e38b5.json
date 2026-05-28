@@ -1,0 +1,33 @@
+{
+  "call_id": "5c3e38b5",
+  "customer_id": "CUST_VOICE",
+  "phone_number": "unknown",
+  "language": "en",
+  "started_at": "2026-05-13T13:47:45.590398",
+  "ended_at": "2026-05-13T13:47:50.623540",
+  "duration_seconds": 5,
+  "transcripts": [
+    {
+      "role": "customer",
+      "content": "I need help with my account balance",
+      "timestamp": "2026-05-13T13:47:45.618279",
+      "confidence": null,
+      "metadata": {}
+    },
+    {
+      "role": "ai",
+      "content": "Sorry, I'm having trouble with that. Let me connect you to a human agent.",
+      "timestamp": "2026-05-13T13:47:47.955398",
+      "confidence": 0.2,
+      "metadata": {}
+    }
+  ],
+  "resolved_issues": [],
+  "escalation_needed": true,
+  "escalation_reason": "Technical error: status_code: 401, body: {'detail': {'status': 'detected_unusual_activity', 'message': 'Unusual activity detected. Free Tier usage disabled. If you are using a proxy/VPN you might need to purchase a Paid Plan to not trigger our abuse detectors. Free Tier only works if users do not abuse it, for example by creating multiple free accounts. If we notice that many people try to abuse it, we will need to reconsider Free Tier altogether. \\nPlease play fair and purchase any Paid Subscription to continue.'}}",
+  "attempt_count": 2,
+  "confidence_scores": [
+    0.2
+  ],
+  "summary": null
+}
