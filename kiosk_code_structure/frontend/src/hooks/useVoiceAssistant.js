@@ -1,13 +1,16 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { startListening } from '../ai/listen';
 import { speak } from '../ai/speak';
-import { askVoiceAI } from '../api/ai.service';
+import { handleVoiceQuery } from '../ai/aiHandler';
+import { createChatSession } from '../ai/chatbot';
+import { aiText } from '../ai/translations';
 
 export default function useVoiceAssistant(langCode = 'en-IN', showToast) {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [aiResponse, setAiResponse] = useState('');
+  const [aiResponse, setAiResponse] = useState(aiText[langCode.split('-')[0]]?.initialGreeting || 'Hello! I am UnionEase AI.');
   const [isThinking, setIsThinking] = useState(false);
+  const sessionRef = useRef(createChatSession());
 
   const toggleVoice = () => {
     // If already listening, stop (or do nothing)
@@ -40,15 +43,19 @@ export default function useVoiceAssistant(langCode = 'en-IN', showToast) {
   const handleSendToAI = async (text) => {
     setIsThinking(true);
     try {
-      const result = await askVoiceAI(text);
-      const reply = result.reply || result.response || "I didn't catch that.";
-      
+      const result = handleVoiceQuery(text, langCode, sessionRef.current);
+      if (result.session) {
+        sessionRef.current = { session: result.session, context: result.context };
+      }
+
+      const reply = result.reply || "I'm sorry, I did not understand that.";
       setAiResponse(reply);
-      // Automatically speak the response
-      await speak(reply, langCode);
+      await speak(reply, langCode.split('-')[0]);
     } catch (error) {
-      setAiResponse("I'm sorry, I'm having trouble connecting to the bank's servers.");
-      if (showToast) showToast('AI service error', 'error');
+      const fallback = "I'm sorry, I am having trouble answering right now.";
+      setAiResponse(fallback);
+      if (showToast) showToast('AI processing error', 'error');
+      await speak(fallback, langCode.split('-')[0]);
     } finally {
       setIsThinking(false);
     }

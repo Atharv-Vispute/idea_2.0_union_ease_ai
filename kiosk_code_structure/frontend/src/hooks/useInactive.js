@@ -1,120 +1,118 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { SECURITY_CONFIG } from '../config/constants';
 
 const { SESSION_TIMEOUT_SECONDS } = SECURITY_CONFIG;
+const INACTIVITY_TIMEOUT_SECONDS = 10;
 
 export default function useInactive(currentAccount, showToast) {
   const [isIdleLocked, setIsIdleLocked] = useState(false);
   const [unlockStep, setUnlockStep] = useState('prompt');
   const [mpin, setMpin] = useState('');
   const [timeLeft, setTimeLeft] = useState(SESSION_TIMEOUT_SECONDS);
-  const timeoutRef = useRef(null);
-  const intervalRef = useRef(null);
+  const visibleIntervalRef = useRef(null);
+  const inactivityTimeoutRef = useRef(null);
   const showToastRef = useRef(showToast);
 
   useEffect(() => {
     showToastRef.current = showToast;
   }, [showToast]);
 
-  // Single effect that runs once on mount and manages timers
-  useEffect(() => {
-    const clearTimers = () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-    };
+  const clearVisibleTimer = () => {
+    if (visibleIntervalRef.current) {
+      clearInterval(visibleIntervalRef.current);
+      visibleIntervalRef.current = null;
+    }
+  };
 
-    const lockSession = () => {
-      clearTimers();
-      setIsIdleLocked(true);
-      setUnlockStep('prompt');
-      setTimeLeft(0);
-      showToastRef.current('Session locked due to inactivity', 'error');
-    };
+  const clearInactivityTimer = () => {
+    if (inactivityTimeoutRef.current) {
+      clearTimeout(inactivityTimeoutRef.current);
+      inactivityTimeoutRef.current = null;
+    }
+  };
 
-    // Countdown interval - runs every second regardless of activity
-    intervalRef.current = setInterval(() => {
+  const clearAllTimers = () => {
+    clearVisibleTimer();
+    clearInactivityTimer();
+  };
+
+  const handleLogout = () => {
+    clearAllTimers();
+    localStorage.removeItem('token');
+    localStorage.removeItem('current_account');
+    window.location.href = '/';
+  };
+
+  const lockSession = () => {
+    clearInactivityTimer();
+    setIsIdleLocked(true);
+    setUnlockStep('pin');
+    showToastRef.current('Session locked due to inactivity', 'error');
+  };
+
+  const startInactivityTimer = () => {
+    clearInactivityTimer();
+    inactivityTimeoutRef.current = setTimeout(lockSession, INACTIVITY_TIMEOUT_SECONDS * 1000);
+  };
+
+  const startVisibleTimer = () => {
+    if (visibleIntervalRef.current) return;
+    visibleIntervalRef.current = setInterval(() => {
       setTimeLeft(prev => {
-        const newTime = prev - 1;
-        if (newTime <= 0) {
+        if (prev <= 1) {
+          clearAllTimers();
+          handleLogout();
           return 0;
         }
-        return newTime;
+        return prev - 1;
       });
     }, 1000);
+  };
 
-    // Initial timeout
-    const resetTimeout = () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-      timeoutRef.current = setTimeout(lockSession, SESSION_TIMEOUT_SECONDS * 1000);
-    };
+  const isIdleLockedRef = useRef(isIdleLocked);
 
-    resetTimeout();
+  useEffect(() => {
+    isIdleLockedRef.current = isIdleLocked;
+  }, [isIdleLocked]);
 
-    // User activity handler - only reset the timeout, not the countdown
+  useEffect(() => {
+    startVisibleTimer();
+    startInactivityTimer();
+
     const handleUserActivity = () => {
-      if (!isIdleLocked) {
-        resetTimeout();
-        setTimeLeft(SESSION_TIMEOUT_SECONDS);
+      if (!isIdleLockedRef.current) {
+        startInactivityTimer();
       }
     };
 
     window.addEventListener('mousemove', handleUserActivity);
     window.addEventListener('mousedown', handleUserActivity);
-    window.addEventListener('keypress', handleUserActivity);
+    window.addEventListener('keydown', handleUserActivity);
     window.addEventListener('touchstart', handleUserActivity);
     window.addEventListener('scroll', handleUserActivity);
 
     return () => {
-      clearTimers();
+      clearAllTimers();
       window.removeEventListener('mousemove', handleUserActivity);
       window.removeEventListener('mousedown', handleUserActivity);
-      window.removeEventListener('keypress', handleUserActivity);
+      window.removeEventListener('keydown', handleUserActivity);
       window.removeEventListener('touchstart', handleUserActivity);
       window.removeEventListener('scroll', handleUserActivity);
     };
-  }, []); // Empty dependency - run once on mount
-
-  // Reset timer when user unlocks
-  useEffect(() => {
-    if (!isIdleLocked) {
-      setTimeLeft(SESSION_TIMEOUT_SECONDS);
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-      timeoutRef.current = setTimeout(() => {
-        setIsIdleLocked(true);
-        setUnlockStep('prompt');
-        setTimeLeft(0);
-        showToastRef.current('Session locked due to inactivity', 'error');
-      }, SESSION_TIMEOUT_SECONDS * 1000);
-    }
-  }, [isIdleLocked]);
+  }, []);
 
   const handleMpinSubmit = () => {
     const last4 = (currentAccount || '').slice(-4) || '4521';
     if (mpin === last4) {
       setIsIdleLocked(false);
-      setMpin('');
       setUnlockStep('prompt');
+      setMpin('');
       showToast('Session Unlocked Successfully', 'success');
+      startInactivityTimer();
     } else {
       showToast(`Incorrect M-PIN. Try ${last4} for this demo.`, 'error');
       setMpin('');
     }
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('current_account');
-    window.location.href = '/';
   };
 
   return {

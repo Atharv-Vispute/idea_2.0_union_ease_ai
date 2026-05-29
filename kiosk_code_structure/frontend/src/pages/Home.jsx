@@ -172,6 +172,7 @@ const {
                   <p className="text-sm font-bold">Enter M-PIN</p>
                   <input type="password" maxLength="4" value={mpin} onChange={(e)=>setMpin(e.target.value.replace(/\D/g,''))} className="text-center text-4xl font-bold border-b-4 border-gray-300 bg-transparent w-full" autoFocus />
                   <button onClick={handleMpinSubmit} className="mt-4 w-full bg-[#d11c1c] text-white py-4 rounded-xl font-bold">Unlock Session</button>
+                  <button onClick={handleLogout} className="w-full border border-gray-300 text-gray-700 py-4 rounded-xl font-bold">Logout</button>
                 </div>
               )}
             </div>
