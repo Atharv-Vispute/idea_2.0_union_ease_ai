@@ -20,15 +20,43 @@ conv_manager = CallConversationManager()
 escalation_service = CallEscalationService()
 metrics_tracker = CallMetricsTracker()
 
+# Dictionary to store conversation history per session
+# Key: token (user session), Value: list of chat turns
+conversation_history = {}
+
 
 @router.post("/voice/query")
 async def query_voice(payload: dict):
     query = payload.get("query") or payload.get("transcript")
+    account_number = payload.get("account_number")  # Get account context
+    token = payload.get("token")  # Get session token for conversation history
+    
     if not query:
         raise HTTPException(status_code=400, detail="Missing query field")
 
+    # Get conversation history for this user/session
+    session_key = token if token else "anonymous"
+    if session_key not in conversation_history:
+        conversation_history[session_key] = []
+    
+    chat_history = conversation_history[session_key]
+
     try:
-        response_text = await get_gemini_response(query, [])
+        # Pass account_number and chat history to maintain context
+        response_text = await get_gemini_response(
+            query, 
+            chat_history,  # Include conversation history
+            account_number=account_number
+        )
+        
+        # Store both user message and AI response in conversation history
+        chat_history.append({"role": "user", "content": query})
+        chat_history.append({"role": "assistant", "content": response_text})
+        
+        # Keep only last 10 exchanges (20 messages) to avoid token limits
+        if len(chat_history) > 20:
+            conversation_history[session_key] = chat_history[-20:]
+            
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 

@@ -241,7 +241,7 @@ const {
           </main>
 
           {/* MODALS SECTION */}
-          <VoiceAssistant isOpen={activeModal === 'voice-help'} onClose={() => setActiveModal(null)} t={t} languageCode={lang === 'hi' ? 'hi-IN' : 'en-IN'} showToast={showToast} />
+          <VoiceAssistant isOpen={activeModal === 'voice-help'} onClose={() => setActiveModal(null)} t={t} languageCode={lang === 'hi' ? 'hi-IN' : 'en-IN'} showToast={showToast} accountNumber={currentAccount} />
           
           <AccountSummary isOpen={activeModal === 'account-summary'} onClose={() => setActiveModal(null)} onViewStatement={() => setActiveModal('statement')} currentAccount={currentAccount} customerName={customerName} balance={balance} customerPhone={customerPhone} />
           

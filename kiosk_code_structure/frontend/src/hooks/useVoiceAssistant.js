@@ -5,7 +5,7 @@ import { handleVoiceQuery } from '../ai/aiHandler';
 import { createChatSession } from '../ai/chatbot';
 import { aiText } from '../ai/translations';
 
-export default function useVoiceAssistant(langCode = 'en-IN', showToast) {
+export default function useVoiceAssistant(langCode = 'en-IN', showToast, accountNumber = null) {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [aiResponse, setAiResponse] = useState(aiText[langCode.split('-')[0]]?.initialGreeting || 'Hello! I am UnionEase AI.');
