@@ -21,7 +21,7 @@ escalation_service = CallEscalationService()
 metrics_tracker = CallMetricsTracker()
 
 
-@router.post("/api/voice/query")
+@router.post("/voice/query")
 async def query_voice(payload: dict):
     query = payload.get("query") or payload.get("transcript")
     if not query:

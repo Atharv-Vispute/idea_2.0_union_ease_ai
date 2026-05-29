@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Landmark, Volume2, Mic } from 'lucide-react';
-import { startListening } from './ai/listen';
-import { speak, speakSequentially } from './ai/speak';
-import translations from './translation.json';
-import images from './images.png';
+
+// New folder paths
+import { startListening } from '../../ai/listen';
+import { speak, speakSequentially } from '../../ai/speak';
+import translations from '../../assets/i18n/translation.json';
+import images from '../../assets/images/images.png';
 
 const languages = [
   { name: 'English', key: 'en', code: 'GB' },
@@ -96,19 +98,16 @@ export default function LanguageSelector({ lang, setLang }) {
       .then(() => {
         startLanguageSelectionListening();
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <div className="min-h-screen bg-[#fafafa] flex flex-col items-center pt-16 px-4 relative font-sans">
       
-      {/* Live Demo Badge */}
       <div className="absolute top-6 right-6 bg-[#d11c1c] text-white px-3 py-1.5 rounded-full text-xs font-bold tracking-wider flex items-center gap-2 shadow-sm">
         <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
         LIVE DEMO
       </div>
 
-      {/* Bank Logo */}
       <div className="w-24 h-24 bg-[#d11c1c] rounded-full flex items-center justify-center shadow-lg mb-8">
         <img src={images} alt="Bank Logo" className="w-full h-full object-cover rounded-full" />
       </div>
@@ -130,7 +129,6 @@ export default function LanguageSelector({ lang, setLang }) {
         {t.select_lang}
       </p>
 
-      {/* Language Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-2xl mb-16">
         {languages.map((l) => (
           <button 
@@ -144,7 +142,6 @@ export default function LanguageSelector({ lang, setLang }) {
         ))}
       </div>
 
-      {/* Footer Mic */}
       <div className="flex flex-col items-center gap-4 mt-auto mb-12">
         <button
           type="button"

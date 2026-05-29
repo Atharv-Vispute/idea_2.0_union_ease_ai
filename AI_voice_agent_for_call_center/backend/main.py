@@ -19,8 +19,7 @@ app.add_middleware(
 )
 
 # Include voice websocket route
-app.include_router(voice_router)
-
+app.include_router(voice_router, prefix="/api")
 @app.get("/health")
 def health():
     return {"status": "UnionEase Voice Bot is running 🚀"}
