@@ -13,7 +13,7 @@ export const ACCOUNT_RULES = {
 // 2. Security & Session Rules
 // Extracted from your Dashboard logic
 export const SECURITY_CONFIG = {
-  SESSION_TIMEOUT_SECONDS: 600, // 10 minutes
+  SESSION_TIMEOUT_SECONDS: 10, // 10 seconds for testing (change to 600 for production = 10 min)
   WARNING_THRESHOLD_SECONDS: 60, // Warn user when 1 min remains
 };
 
