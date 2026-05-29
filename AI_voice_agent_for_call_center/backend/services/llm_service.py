@@ -27,7 +27,15 @@ else:
     )
 
 
-async def get_gemini_response_stream(transcript: str, chat_history: list):
+def get_system_prompt(account_number=None):
+    """Build system prompt, optionally with account context."""
+    prompt = SYSTEM_PROMPT
+    if account_number:
+        prompt += f"\n\n[CUSTOMER CONTEXT: Account Number: {account_number}]"
+    return prompt
+
+
+async def get_gemini_response_stream(transcript: str, chat_history: list, account_number=None):
     """
     Sends transcript to Groq via OpenAI-compatible API and streams response back.
     Handles model deprecation with automatic fallback.
@@ -43,7 +51,8 @@ async def get_gemini_response_stream(transcript: str, chat_history: list):
             await asyncio.sleep(0.02)
         return
 
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    system_prompt = get_system_prompt(account_number)
+    messages = [{"role": "system", "content": system_prompt}]
     for msg in chat_history:
         messages.append(
             {
@@ -155,13 +164,13 @@ async def get_gemini_response_stream(transcript: str, chat_history: list):
     ) if last_error else RuntimeError("LLM unavailable")
 
 
-async def get_gemini_response(transcript: str, chat_history: list):
+async def get_gemini_response(transcript: str, chat_history: list, account_number=None):
     """
     Return a full assistant response text from Groq for transcript and chat history.
     Collects all streamed chunks and returns complete response.
     """
     full_response = ""
-    async for chunk in get_gemini_response_stream(transcript, chat_history):
+    async for chunk in get_gemini_response_stream(transcript, chat_history, account_number=account_number):
         full_response += chunk
     return full_response.strip()
 

@@ -3,7 +3,7 @@ import { startListening } from '../ai/listen';
 import { speak } from '../ai/speak';
 import { askVoiceAI } from '../api/ai.service';
 
-export default function useVoiceAssistant(langCode = 'en-IN', showToast) {
+export default function useVoiceAssistant(langCode = 'en-IN', showToast, accountNumber = null) {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [aiResponse, setAiResponse] = useState('');
@@ -40,7 +40,7 @@ export default function useVoiceAssistant(langCode = 'en-IN', showToast) {
   const handleSendToAI = async (text) => {
     setIsThinking(true);
     try {
-      const result = await askVoiceAI(text);
+      const result = await askVoiceAI(text, accountNumber);
       const reply = result.reply || result.response || "I didn't catch that.";
       
       setAiResponse(reply);
