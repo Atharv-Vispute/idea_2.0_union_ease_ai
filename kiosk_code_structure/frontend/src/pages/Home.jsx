@@ -15,7 +15,7 @@ import OpenFD from '../components/features/requests/OpenFD';
 import Loans from '../components/features/banking/Loans';
 import Complaints from '../components/features/requests/Complaints';
 import AccountModification from '../components/features/banking/AccountModification';
-import DashboardGrid from '../components/features/Dashboard/DashboardGrid';
+import DashboardGrid from '../components/features/dashboard/DashboardGrid';
 import Topbar from '../components/layout/Topbar';
 import Footer from '../components/layout/Footer';
 
