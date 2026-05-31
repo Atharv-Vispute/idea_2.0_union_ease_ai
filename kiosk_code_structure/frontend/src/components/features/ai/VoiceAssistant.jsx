@@ -4,8 +4,8 @@ import { X, Mic, Volume2, User, Loader2 } from 'lucide-react';
 import BaseModal from '../../common/BaseModal';
 import useVoiceAssistant from '../../../hooks/useVoiceAssistant'; // Import your logic hook
 
-export default function VoiceAssistantModal({ isOpen, onClose, t, languageCode = 'en-IN', showToast, accountNumber = null }) {
-  const { isListening, transcript, aiResponse, isThinking, toggleVoice } = useVoiceAssistant(languageCode, showToast, accountNumber);  return (
+export default function VoiceAssistantModal({ isOpen, onClose, t, languageCode = 'en-IN', showToast, accountNumber = null, balance = 0, onBlockCard = null, onUnblockCard = null, cardStatus = 'Active' }) {
+  const { isListening, transcript, aiResponse, isThinking, toggleVoice } = useVoiceAssistant(languageCode, showToast, accountNumber, balance, onBlockCard, onUnblockCard, cardStatus);  return (
     <BaseModal isOpen={isOpen} onClose={onClose} title={t?.help_call || "UnionEase AI"}>
       <div className="flex flex-col items-center py-4">
         

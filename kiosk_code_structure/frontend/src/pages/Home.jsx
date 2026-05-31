@@ -129,6 +129,16 @@ const {
   };
 
   const handleToggleBalance = () => setShowBalance(prev => !prev);
+
+  // Voice-aware card operation wrappers
+  const handleVoiceBlockCard = async () => {
+    await handleBlockCard(1); // Block the first card (id === 1)
+  };
+
+  const handleVoiceUnblockCard = async () => {
+    await handleUnblockCard(1); // Unblock the first card (id === 1)
+  };
+
   // --- 5. INITIAL DATA LOAD (Runs once on mount) ---
   useEffect(() => {
     loadAccountProfile();
@@ -241,7 +251,7 @@ const {
           </main>
 
           {/* MODALS SECTION */}
-          <VoiceAssistant isOpen={activeModal === 'voice-help'} onClose={() => setActiveModal(null)} t={t} languageCode={lang === 'hi' ? 'hi-IN' : 'en-IN'} showToast={showToast} accountNumber={currentAccount} />
+          <VoiceAssistant isOpen={activeModal === 'voice-help'} onClose={() => setActiveModal(null)} t={t} languageCode={lang === 'hi' ? 'hi-IN' : 'en-IN'} showToast={showToast} accountNumber={currentAccount} balance={balance} onBlockCard={handleVoiceBlockCard} onUnblockCard={handleVoiceUnblockCard} cardStatus={userCards.length > 0 ? userCards[0].status : 'Active'} />
           
           <AccountSummary isOpen={activeModal === 'account-summary'} onClose={() => setActiveModal(null)} onViewStatement={() => setActiveModal('statement')} currentAccount={currentAccount} customerName={customerName} balance={balance} customerPhone={customerPhone} />
           

@@ -30,11 +30,19 @@ const intentDefinitions = [
     },
   },
   {
-    name: 'card',
-    keywords: ['block card', 'unblock card', 'blocked card', 'freeze card', 'card status'],
+    name: 'transfer',
+    keywords: ['transfer', 'transfer fund', 'fund transfer', 'send money', 'send funds', 'pay', 'payment'],
     responses: {
-      en: ['You can block or unblock your card from the Card section. I can help you open that screen.'],
-      hi: ['आप कार्ड सेक्शन से अपना कार्ड ब्लॉक या अनब्लॉक कर सकते हैं। मैं वह स्क्रीन खोलने में मदद कर सकता हूँ।'],
+      en: ['I can help you transfer funds. Open the transfer screen and enter the recipient details to continue.', 'To transfer money, use the Transfer option and fill in the account details, IFSC, and amount.'],
+      hi: ['मैं आपकी फंड ट्रांसफर में मदद कर सकता हूँ। ट्रांसफर स्क्रीन खोलें और प्राप्तकर्ता के विवरण भरें।'],
+    },
+  },
+  {
+    name: 'card',
+    keywords: ['block card', 'block', 'unblock card', 'unblock', 'freeze card', 'card status', 'card block'],
+    responses: {
+      en: ['I can help you block or unblock your card. Which action would you like? Block or unblock?'],
+      hi: ['मैं आपके कार्ड को ब्लॉक या अनब्लॉक करने में मदद कर सकता हूँ। आप क्या करना चाहते हैं?'],
     },
   },
   {
@@ -65,8 +73,8 @@ const intentDefinitions = [
 
 const fallbackResponses = {
   en: [
-    'I am here to help with your banking needs. You can ask about balance, card block/unblock, loans, or complaint registration.',
-    'Sorry, I did not understand that. Ask me about your account, card, loan, or complaints.',
+    'I am here to help with your banking needs. You can ask about balance, transfer, card block/unblock, loans, or complaint registration.',
+    'Sorry, I did not understand that. Ask me about your account, card, transfer, loan, or complaints.',
   ],
   hi: ['मुझे समझ नहीं आया। आप खाते, कार्ड, लोन, या शिकायत के बारे में पूछ सकते हैं।'],
 };

@@ -1,17 +1,17 @@
 // src/api/auth.service.js
 import { fetchWithAuth } from './apiClient';
 
-export const sendOtp = (phoneOrAccount) => {
+export const sendOtp = (accountNumber) => {
   return fetchWithAuth('/api/auth/send-otp', {
     method: 'POST',
-    body: JSON.stringify({ identifier: phoneOrAccount }),
+    body: JSON.stringify({ account_number: accountNumber }),
   });
 };
 
-export const verifyOtp = (phoneOrAccount, otp) => {
+export const verifyOtp = (accountNumber, otp) => {
   return fetchWithAuth('/api/auth/verify-otp', {
     method: 'POST',
-    body: JSON.stringify({ identifier: phoneOrAccount, otp }),
+    body: JSON.stringify({ account_number: accountNumber, otp }),
   });
 };
 
