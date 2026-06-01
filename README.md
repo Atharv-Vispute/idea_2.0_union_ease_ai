@@ -1,17 +1,14 @@
 # [Your Project Name]
-Replace with your project name. Example: # SentinelAI — Insider Fraud Detection System
-
+Union Trust AI-AI Enabled Self Service at Branch and Contact Center
 ## Problem Statement
-Write one sentence identifying which Union Bank problem statement you are addressing and what your solution does.
 
-Example:
-This project addresses PS1: AI-Driven Early Warning System for Internal & Privileged User Fraud. SentinelAI monitors simulated bank employee activity logs and uses machine learning to detect anomalous behaviour in real time.
+This project addresses PS7: AI-powered Self-Service platform that can be deployed at bank branches (via kiosks or tablets) and integrated into the contact centre (via IVR and voice bot).
 
 ## Live Demo
 Provide your Streamlit / web app / Colab link here.
 
-🔗 Live Demo: [https://youtube//]
-🎥 Demo Video: [https://youtube//]
+🔗 Live Demo: https://idea-2-0-union-ease-ai.vercel.app/
+🎥 Demo Video:https://www.youtube.com/watch?v=cJ4_MTAVnJI
 
 If no live deployment: 'Run locally using instructions below.'
 
