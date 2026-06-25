@@ -1,5 +1,6 @@
 import os
 import asyncio
+import json
 import logging
 from openai import AsyncOpenAI, APIError, APIConnectionError, RateLimitError, APIStatusError
 
@@ -33,6 +34,75 @@ def get_system_prompt(account_number=None):
     if account_number:
         prompt += f"\n\n[CUSTOMER CONTEXT: Account Number: {account_number}]"
     return prompt
+
+
+def intent_keyword_fallback(query: str):
+    q = query.lower()
+    if "transfer" in q or "send" in q or "pay" in q:
+        to_account = None
+        amount = None
+        parts = q.replace(',', '').split()
+        for i, word in enumerate(parts):
+            if word.isdigit() or (word.replace('.', '', 1).isdigit() and word.count('.') <= 1):
+                amount = float(word)
+            if word.startswith("ub") and len(word) >= 10:
+                to_account = word.upper()
+        return {"intent": "transfer_funds", "to_account": to_account, "amount": amount}
+    if "balance" in q:
+        return {"intent": "check_balance", "to_account": None, "amount": None}
+    if "mini statement" in q or "last transactions" in q or "transactions" in q or "statement" in q:
+        return {"intent": "get_statement", "to_account": None, "amount": None}
+    if "loan eligibility" in q or "eligible" in q or "get a loan" in q:
+        return {"intent": "loan_eligibility", "to_account": None, "amount": None}
+    if "loan" in q:
+        return {"intent": "check_loans", "to_account": None, "amount": None}
+    if "fixed deposit" in q or "fd" in q or "fixed deposits" in q:
+        return {"intent": "check_fds", "to_account": None, "amount": None}
+    return {"intent": "general_query", "to_account": None, "amount": None}
+
+
+INTENT_DETECTION_PROMPT = """
+You are an intent classifier for a banking voice assistant. Given the customer's message, 
+respond ONLY with valid JSON, no other text, in this exact format:
+
+{
+  "intent": "check_balance" | "get_statement" | "check_loans" | "loan_eligibility" | "check_fds" | "transfer_funds" | "general_query",
+  "to_account": "<account number if transfer intent, else null>",
+  "amount": <number if transfer intent, else null>
+}
+
+Examples:
+"What's my balance?" -> {"intent": "check_balance", "to_account": null, "amount": null}
+"Show my last transactions" -> {"intent": "get_statement", "to_account": null, "amount": null}
+"Do I have any loans?" -> {"intent": "check_loans", "to_account": null, "amount": null}
+"Can I get a loan?" -> {"intent": "loan_eligibility", "to_account": null, "amount": null}
+"What are my fixed deposits?" -> {"intent": "check_fds", "to_account": null, "amount": null}
+"Send 500 rupees to UB002345678" -> {"intent": "transfer_funds", "to_account": "UB002345678", "amount": 500}
+"What is the capital of France?" -> {"intent": "general_query", "to_account": null, "amount": null}
+
+Customer message: "{query}"
+"""
+
+async def detect_intent(query: str):
+    if client is None:
+        return {"intent": "general_query", "to_account": None, "amount": None}
+    prompt = INTENT_DETECTION_PROMPT.replace("{query}", query)
+    try:
+        response = await client.chat.completions.create(
+            model=GROQ_PRIMARY_MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=100,
+            temperature=0,
+        )
+        raw = response.choices[0].message.content.strip()
+        raw = raw.replace("```json", "").replace("```", "").strip()
+        intent_data = json.loads(raw)
+        if not isinstance(intent_data, dict) or "intent" not in intent_data:
+            raise ValueError("Invalid intent JSON")
+        return intent_data
+    except Exception as exc:
+        logger.warning(f"Intent detection failed: {exc}")
+        return intent_keyword_fallback(query)
 
 
 async def get_gemini_response_stream(transcript: str, chat_history: list, account_number=None):

@@ -3,3 +3,5 @@ node_modules/
 .DS_Store
 .kiosk_ai/__pycache__/
 dist/
+__pycache__/
+*.pyc

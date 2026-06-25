@@ -7,6 +7,38 @@ let isListening = false;
 let greetingPlayed = false;
 let currentLanguage = "en"; // 'en' or 'hi'
 
+const sessionStatus = document.getElementById("sessionStatus");
+const otpDisplay = document.getElementById("otpDisplay");
+const sessionId = getOrCreateSessionId();
+
+function getOrCreateSessionId() {
+  let id = localStorage.getItem("voiceSessionId");
+  if (!id && typeof crypto !== "undefined" && crypto.randomUUID) {
+    id = crypto.randomUUID();
+    localStorage.setItem("voiceSessionId", id);
+  }
+  return id || "anonymous";
+}
+
+function setSessionStatus(message, otp = null) {
+  if (sessionStatus) {
+    sessionStatus.textContent = message;
+  }
+  if (otpDisplay) {
+    if (otp !== null && otp !== undefined && otp !== "") {
+      otpDisplay.textContent = `Demo OTP: ${otp}`;
+      otpDisplay.classList.remove("hidden");
+      otpDisplay.hidden = false;
+    } else {
+      otpDisplay.textContent = "";
+      otpDisplay.classList.add("hidden");
+      otpDisplay.hidden = true;
+    }
+  }
+}
+
+setSessionStatus("Speak to start. The assistant will ask for your account number when needed.");
+
 const micBtn = document.getElementById("micBtn");
 const statusText = document.getElementById("statusText");
 const transcriptBox = document.getElementById("transcriptBox");
@@ -118,7 +150,7 @@ async function queryAssistant(query) {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ query }),
+      body: JSON.stringify({ query, session_id: sessionId }),
     });
 
     if (!response.ok) {
@@ -126,11 +158,27 @@ async function queryAssistant(query) {
     }
 
     const data = await response.json();
+    console.log("Voice query response:", data);
+    const statusMessage = data.status;
+    const otpCode = data.otp;
+
+    if (otpCode) {
+      const defaultOtpStatus = currentLanguage === "hi"
+        ? "स्क्रीन पर दिखा OTP बोलें।"
+        : "Please speak the OTP shown below.";
+      setSessionStatus(statusMessage || defaultOtpStatus, otpCode);
+    } else if (statusMessage) {
+      setSessionStatus(statusMessage);
+    } else {
+      setSessionStatus("Connected. Continue speaking when you hear the assistant.");
+    }
+
     return data.response || (currentLanguage === "hi"
       ? "मुझे खेद है, उत्तर उपलब्ध नहीं है। कृपया पुनः प्रयास करें।"
       : "Sorry, no response is available. Please try again.");
   } catch (error) {
     console.error("Assistant query error:", error);
+    setSessionStatus("Unable to reach backend. Check the server.");
     return currentLanguage === "hi"
       ? "मुझे खेद है, बैकएंड से उत्तर प्राप्त करने में समस्या हो रही है। कृपया बाद में पुनः प्रयास करें।"
       : "Sorry, I could not reach the backend. Please try again later.";
