@@ -1,11 +1,14 @@
 const GREETING = "Hello! Welcome to Union Bank. I'm UnionEase AI, your voice assistant. How can I help you today?";
 const GREETING_HI = "नमस्ते! यूनियन बैंक में आपका स्वागत है। मैं UnionEase एआई, आपका वॉइस असिस्टेंट हूँ। मैं आपकी कैसे मदद कर सकता हूँ?";
+const PROMPT_CHOOSE_LANG_EN = "Please choose your language. Say English or Hindi.";
+const PROMPT_CHOOSE_LANG_HI = "कृपया अपनी भाषा चुनें। अंग्रेजी या हिंदी बोलें।";
 const BACKEND_API_URL = "http://127.0.0.1:8000/api/voice/query";
 
 let recognition = null;
 let isListening = false;
 let greetingPlayed = false;
 let currentLanguage = "en"; // 'en' or 'hi'
+let awaitingLanguageSelection = false;
 
 const sessionStatus = document.getElementById("sessionStatus");
 const otpDisplay = document.getElementById("otpDisplay");
@@ -50,6 +53,20 @@ function setLanguage(lang) {
   currentLanguage = lang;
   greetingPlayed = false; // Reset greeting so it plays in new language on next click
   console.log(`Language switched to: ${lang}`);
+
+  // If recognition already exists, apply language immediately and restart if listening
+  if (recognition) {
+    recognition.lang = currentLanguage === "hi" ? "hi-IN" : "en-IN";
+    if (isListening) {
+      try {
+        recognition.stop();
+      } catch (e) {}
+      // Restart after brief delay so browser applies new lang
+      setTimeout(() => {
+        startListening();
+      }, 250);
+    }
+  }
 }
 
 function initRecognition() {
@@ -66,6 +83,7 @@ function initRecognition() {
   recognition.lang = currentLanguage === "hi" ? "hi-IN" : "en-IN";
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;
+  // Use short single-shot recognition and restart when needed to keep flow reliable
   recognition.continuous = false;
 
   recognition.onstart = () => {
@@ -98,7 +116,12 @@ function initRecognition() {
       : transcriptBox.textContent;
 
     if (finalTranscript) {
-      handleUserQuery(finalTranscript.trim());
+      // If we were waiting for language selection, handle specially
+      if (awaitingLanguageSelection) {
+        processLanguageChoice(finalTranscript.trim());
+      } else {
+        handleUserQuery(finalTranscript.trim());
+      }
     }
   };
 
@@ -119,24 +142,35 @@ function initRecognition() {
   };
 
   recognition.onend = () => {
+    // If user didn't explicitly stop, restart to keep conversation interactive
     if (isListening) {
-      stopListening();
+      // short delay to avoid rapid restarts
+      setTimeout(() => {
+        try {
+          startListening();
+        } catch (e) {
+          console.warn('Restart listen failed', e);
+        }
+      }, 200);
     }
   };
 }
 
-function speakText(text) {
+function speakText(text, opts = {}) {
   responseBox.textContent = text;
   setStatus("speaking");
 
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = currentLanguage === "hi" ? "hi-IN" : "en-IN";
+  utterance.lang = opts.lang || (currentLanguage === "hi" ? "hi-IN" : "en-IN");
   utterance.rate = 1;
   utterance.pitch = 1;
 
   utterance.onend = () => {
     setStatus("ready");
     micBtn.classList.remove("active");
+    if (opts.afterEnd && typeof opts.afterEnd === 'function') {
+      opts.afterEnd();
+    }
   };
 
   speechSynthesis.cancel();
@@ -188,9 +222,13 @@ async function queryAssistant(query) {
 async function handleUserQuery(query) {
   const youLabel = currentLanguage === "hi" ? "आप:" : "You:";
   transcriptBox.textContent = `${youLabel} ${query}`;
-  stopListening();
+  // keep listening while we process
   const reply = await queryAssistant(query);
-  speakText(reply);
+  // speak reply and continue listening automatically after it finishes
+  speakText(reply, { afterEnd: () => {
+    // continue listening
+    if (!isListening) startListening();
+  }});
 }
 
 function startListening() {
@@ -207,7 +245,7 @@ function startListening() {
 
 function stopListening() {
   if (recognition && isListening) {
-    recognition.stop();
+    try { recognition.stop(); } catch(e) {}
   }
   isListening = false;
   animateWaveform(false);
@@ -215,10 +253,10 @@ function stopListening() {
 }
 
 micBtn.addEventListener("click", () => {
+  // If greetings haven't run (autoplay may be blocked), play greetings then prompt for language
   if (!greetingPlayed) {
     greetingPlayed = true;
-    const greeting = currentLanguage === "hi" ? GREETING_HI : GREETING;
-    speakText(greeting);
+    playInitialGreetings();
     return;
   }
 
@@ -229,6 +267,64 @@ micBtn.addEventListener("click", () => {
     micBtn.classList.remove("active");
   }
 });
+
+// Play greetings in supported languages, then ask user to pick one and open mic
+function playInitialGreetings() {
+  // Try to play English then Hindi sequentially, then prompt to choose language
+  speakText(GREETING, { afterEnd: () => {
+    // small pause then Hindi
+    setTimeout(() => {
+      speakText(GREETING_HI, { afterEnd: () => {
+        // Prompt to choose language in both languages
+        setTimeout(() => {
+          // Prompt in currentLanguage first, then the alternate for clarity
+          const promptEn = PROMPT_CHOOSE_LANG_EN;
+          const promptHi = PROMPT_CHOOSE_LANG_HI;
+          // speak both prompts (EN then HI) to help user
+          speakText(promptEn, { afterEnd: () => {
+            speakText(promptHi, { afterEnd: () => {
+              // Start listening and wait for language choice
+              awaitingLanguageSelection = true;
+              startListening();
+            }});
+          }});
+        }, 250);
+      }});
+    }, 250);
+  }});
+}
+
+function processLanguageChoice(transcript) {
+  const t = transcript.toLowerCase();
+  // simple keyword matching
+  if (t.includes('hindi') || t.includes('हिंदी') || t.includes('hi')) {
+    setLanguage('hi');
+    awaitingLanguageSelection = false;
+    speakText('आपने हिन्दी चुनी है।', { lang: 'hi-IN', afterEnd: () => { startListening(); }});
+    if (langSelector) langSelector.value = 'hi';
+    return;
+  }
+
+  if (t.includes('marathi') || t.includes('मराठी') || t.includes('marathi')) {
+    // fallback to Hindi for Marathi users if Marathi isn't supported
+    setLanguage('hi');
+    awaitingLanguageSelection = false;
+    speakText('आपने मराठी/हिन्दी चुनी है।', { lang: 'hi-IN', afterEnd: () => { startListening(); }});
+    if (langSelector) langSelector.value = 'hi';
+    return;
+  }
+
+  if (t.includes('english') || t.includes('eng') || t.includes('english')) {
+    setLanguage('en');
+    awaitingLanguageSelection = false;
+    speakText('You selected English.', { lang: 'en-IN', afterEnd: () => { startListening(); }});
+    if (langSelector) langSelector.value = 'en';
+    return;
+  }
+
+  // If unclear, ask again
+  speakText(currentLanguage === 'hi' ? PROMPT_CHOOSE_LANG_HI : PROMPT_CHOOSE_LANG_EN, { afterEnd: () => startListening() });
+}
 
 // Language selector
 if (langSelector) {
@@ -263,4 +359,7 @@ function animateWaveform(active) {
   waveform.classList.toggle("active", active);
 }
 
+// Attempt to init recognition early; user gesture may be required later for mic access
 initRecognition();
+
+// If autoplay blocked, greet on first mic click (handled above)
