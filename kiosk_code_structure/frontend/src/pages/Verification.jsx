@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 
 // New folder paths
-import { speak } from '../ai/speak';
+import { speak, stopSpeech } from '../ai/speak';
 import translations from '../assets/i18n/translation.json';
 
 export default function Verification({ lang }) {
@@ -16,10 +16,20 @@ export default function Verification({ lang }) {
   const t = translations[lang] || translations['en']; 
 
   useEffect(() => {
-    if (t.verify_face) {
-      speak(t.verify_face, lang);
-    }
-  }, [lang]);
+    let cancelled = false;
+
+    const startSpeech = async () => {
+      if (cancelled || !t.verify_face) return;
+      await speak(t.verify_face, lang);
+    };
+
+    startSpeech();
+
+    return () => {
+      cancelled = true;
+      stopSpeech();
+    };
+  }, [lang, t.verify_face]);
 
   const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
@@ -131,10 +141,20 @@ export default function Verification({ lang }) {
   }
 
   useEffect(() => {
-    if (status === 'account_entry' && t.enter_account_number) {
-      speak(t.enter_account_number, lang)
-    }
-  }, [status, lang, t])
+    let cancelled = false;
+
+    const startSpeech = async () => {
+      if (cancelled || status !== 'account_entry' || !t.enter_account_number) return;
+      await speak(t.enter_account_number, lang);
+    };
+
+    startSpeech();
+
+    return () => {
+      cancelled = true;
+      stopSpeech();
+    };
+  }, [status, lang, t.enter_account_number])
 
   const handleOTPVerification = async () => {
     if (otp.trim().length < 4) {

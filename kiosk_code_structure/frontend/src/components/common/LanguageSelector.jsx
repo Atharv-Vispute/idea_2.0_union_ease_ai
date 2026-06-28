@@ -4,7 +4,7 @@ import { Landmark, Volume2, Mic } from 'lucide-react';
 
 // New folder paths
 import { startListening } from '../../ai/listen';
-import { speak, speakSequentially } from '../../ai/speak';
+import { speak, speakSequentially, stopSpeech } from '../../ai/speak';
 import translations from '../../assets/i18n/translation.json';
 import images from '../../assets/images/images.png';
 
@@ -45,21 +45,21 @@ export default function LanguageSelector({ lang, setLang }) {
   // eslint-disable-next-line no-console
   console.debug('LanguageSelector:', { lang, greeting: t.greeting });
 
-  const handleLanguageSelect = (selectedKey) => {
+  const handleLanguageSelect = async (selectedKey) => {
+    await stopSpeech();
+
     if (unsupportedLanguages.includes(selectedKey)) {
       const fallbackLang = lang === 'hi' ? 'hi' : 'en';
       const fallbackMessage = translations[fallbackLang]?.unsupported_language_message || translations.en.unsupported_language_message;
-      speak(fallbackMessage, fallbackLang, () => {
-        startLanguageSelectionListening();
-      });
+      await speak(fallbackMessage, fallbackLang);
+      startLanguageSelectionListening();
       return;
     }
 
     setLang(selectedKey);
     const announcement = translations[selectedKey]?.language_selected || translations.en.language_selected;
-    speak(announcement, selectedKey, () => {
-      navigate('/verify');
-    });
+    await speak(announcement, selectedKey);
+    navigate('/verify');
   };
 
   const detectLanguageFromText = (text) => {
@@ -94,64 +94,51 @@ export default function LanguageSelector({ lang, setLang }) {
   };
 
   useEffect(() => {
-    // Auto-play greetings in all configured languages, then prompt and start listening.
     if (greetingsPlayed) return;
 
-    // Wait a moment for page to be interactive, then attempt auto-play
     const timeoutId = setTimeout(() => {
       const greetings = languages.map((language) => ({
         text: translations[language.key]?.greeting || translations.en.greeting,
         lang: language.key,
       }));
 
-      // Play greetings in the explicit order: English -> Hindi -> Tamil
       const order = ['en', 'hi', 'ta'];
       const orderedGreetings = order
         .map((k) => greetings.find((g) => g.lang === k))
         .filter(Boolean);
 
-      // eslint-disable-next-line no-console
-      console.debug('Auto-playing greetings:', orderedGreetings.map((g) => `${g.lang}: ${g.text.substring(0, 30)}...`));
+      const runGreetingSequence = async () => {
+        await stopSpeech();
+        await speakSequentially(orderedGreetings);
+        await speak(translations.en.select_lang || 'Select your language', 'en');
+      };
 
-      // Try to play greetings; whether or not speech is blocked, attempt to start listening afterwards.
-      speakSequentially(orderedGreetings)
+      runGreetingSequence()
         .catch((e) => {
-          // speaking may be blocked by browser autoplay policies; log and continue to listening attempt
-          // eslint-disable-next-line no-console
           console.warn('Auto-speak blocked or failed:', e);
-        })
-        .then(() => {
-          // Announce language selection prompt in English, then start listening for selection.
-          const promptText = translations.en.select_lang || 'Select your language';
-          // eslint-disable-next-line no-console
-          console.debug('Speaking prompt in English:', promptText);
-          return speak(promptText, 'en');
-        })
-        .catch((e) => {
-          // eslint-disable-next-line no-console
-          console.warn('Failed to speak prompt:', e);
         })
         .finally(() => {
           setGreetingsPlayed(true);
-          // Attempt to start listening for language selection (best-effort; browser may require user gesture).
           startLanguageSelectionListening();
         });
-    }, 500); // 500ms delay to ensure page is fully interactive
+    }, 500);
 
-    return () => clearTimeout(timeoutId);
+    return () => {
+      clearTimeout(timeoutId);
+      stopSpeech();
+    };
   }, [greetingsPlayed]);
 
   const playOrderedGreetings = async () => {
-    // Play English -> Hindi -> Tamil greetings on explicit user action
     const greetings = ['en', 'hi', 'ta']
       .map((k) => ({ text: translations[k]?.greeting || translations.en.greeting, lang: k }))
       .filter(Boolean);
 
     try {
+      await stopSpeech();
       await speakSequentially(greetings);
       await speak(translations.en.select_lang || 'Select your language', 'en');
     } catch (e) {
-      // eslint-disable-next-line no-console
       console.warn('Failed playing ordered greetings:', e);
     } finally {
       setGreetingsPlayed(true);
